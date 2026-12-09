@@ -33,4 +33,9 @@ class IslandGeometryTest {
         assertEquals(false, IslandGeometry.hiddenAtRest(s, Mode.IDLE))
     }
 
+
+    @Test fun corner_bounce_below_zero_is_clamped_because_negative_corners_crash() {
+        assertEquals(0f, IslandGeometry.corner(-3.2f))
+        assertEquals(15f, IslandGeometry.corner(15f))
+    }
 }

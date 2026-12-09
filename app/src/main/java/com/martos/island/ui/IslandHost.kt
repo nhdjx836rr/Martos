@@ -180,7 +180,7 @@ fun IslandHost(
     else Color(settings.colorArgb)
     val islandColor = base.copy(alpha = settings.alpha)
     val glowColor = Color(settings.glowColorArgb)
-    val shape = RoundedCornerShape(r)
+    val shape = RoundedCornerShape(IslandGeometry.corner(r.value).dp)
     val secondary = shown.secondary
     val bubbleSize = h.dp
 

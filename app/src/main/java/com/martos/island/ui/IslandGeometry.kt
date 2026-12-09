@@ -12,6 +12,9 @@ object IslandGeometry {
         else -> s.widthDp to s.heightDp
     }
 
+    /** El rebote puede pasar las esquinas por debajo de 0, y una esquina negativa cierra la app. */
+    fun corner(animatedDp: Float): Float = animatedDp.coerceAtLeast(0f)
+
     /** En reposo y sin "Siempre visible": la isla se mete en la cámara y desaparece. */
     fun hiddenAtRest(s: IslandSettings, mode: Mode): Boolean = !s.alwaysVisible && mode == Mode.IDLE
 
