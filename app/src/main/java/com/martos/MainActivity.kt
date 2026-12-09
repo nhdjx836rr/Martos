@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import com.martos.home.HomeScreen
 import com.martos.home.PermissionRow
 import com.martos.permissions.PermissionState
+import com.martos.permissions.PermissionSteps
 import com.martos.settings.IslandSettings
 import com.martos.settings.SettingsStore
 import com.martos.settings.ui.AppFilterScreen
@@ -31,6 +32,11 @@ class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf(Screen.HOME)
     private var crash by mutableStateOf<String?>(null)
     private val store by lazy { SettingsStore(this) }
+    private val prompts by lazy { getSharedPreferences("martos_prompts", MODE_PRIVATE) }
+    private var dnd by mutableStateOf(false)
+    private var typesDone by mutableStateOf(false)
+    private var dndAsked by mutableStateOf(false)
+    private var later by mutableStateOf(emptySet<PermissionSteps.Step>())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,6 +93,15 @@ class MainActivity : ComponentActivity() {
                             onBack = { screen = Screen.CUSTOMIZE },
                         )
                     } }
+                    // Pop-up de permisos: de uno en uno al abrir la app, y el siguiente al volver de Ajustes.
+                    val step = if (splash || screen != Screen.HOME) null else PermissionSteps.next(permissions, dnd, typesDone, dndAsked, later)
+                    if (step != null) com.martos.home.PermissionDialog(
+                        step,
+                        onGrant = { openFor(step) },
+                        onLater = { later = later + step; if (step == PermissionSteps.Step.DND) markDndAsked() },
+                        onDone = { markTypesDone() },
+                        onRestricted = { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) },
+                    )
                     androidx.compose.animation.AnimatedVisibility(splash, enter = androidx.compose.animation.EnterTransition.None, exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300))) {
                         com.martos.home.SplashScreen(onDone = { splash = false })
                     }
@@ -99,6 +114,27 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         permissions = PermissionState.read(this)
         crash = CrashLog.read(this)
+        dnd = dndGranted()
+        typesDone = prompts.getBoolean("types_done", false)
+        dndAsked = prompts.getBoolean("dnd_asked", false)
+    }
+
+    private fun markTypesDone() { prompts.edit().putBoolean("types_done", true).apply(); typesDone = true }
+    private fun markDndAsked() { prompts.edit().putBoolean("dnd_asked", true).apply(); dndAsked = true }
+
+    /** Abre la pantalla de Ajustes justa para cada permiso. */
+    private fun openFor(step: PermissionSteps.Step) = when (step) {
+        PermissionSteps.Step.ACCESSIBILITY -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        PermissionSteps.Step.NOTIFICATIONS -> openListenerSettings()
+        PermissionSteps.Step.NOTIFICATION_TYPES -> { markTypesDone(); openListenerSettings() }
+        PermissionSteps.Step.DND -> { markDndAsked(); startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+    }
+
+    /** Directo a la ficha de Martos (con los tipos de notificación); si el móvil no la tiene, a la lista. */
+    private fun openListenerSettings() {
+        val me = android.content.ComponentName(this, com.martos.sources.IslandNotificationListener::class.java).flattenToString()
+        val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me)
+        runCatching { startActivity(detail) }.onFailure { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
     }
 
     private fun permissionRows() = listOf(
@@ -106,7 +142,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         },
         PermissionRow("Acceso a notificaciones", "Música, llamadas, mensajes, Maps y Reloj. Nada sale del teléfono.", permissions.notificationListener) {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            openListenerSettings()
         },
         PermissionRow("No molestar", "Para poner el móvil en Silencio desde la barra de volumen.", dndGranted(), optional = true) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
