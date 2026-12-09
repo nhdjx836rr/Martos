@@ -1,0 +1,23 @@
+package com.martos.island.ui
+
+import com.martos.island.model.IslandActivity
+import com.martos.settings.IslandSettings
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class IslandGeometryTest {
+    private val media = IslandActivity.Media("media", 0, null, "t", null, null, true, 0, 1)
+    private val s = IslandSettings()
+
+    @Test fun compact_music_has_compact_width_and_idle_height() {
+        assertEquals(s.compactWidthDp() to s.heightDp, IslandGeometry.size(Mode.COMPACT, media, s, screenWidthDp = 412))
+    }
+
+    @Test fun expanded_music_fills_the_width_and_is_194_tall() {
+        assertEquals(382 to 194, IslandGeometry.size(Mode.EXPANDED, media, s, screenWidthDp = 412))
+    }
+
+    @Test fun idle_is_the_resting_pill() {
+        assertEquals(s.widthDp to s.heightDp, IslandGeometry.size(Mode.IDLE, null, s, screenWidthDp = 412))
+    }
+}

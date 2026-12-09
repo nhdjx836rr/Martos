@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -110,12 +112,7 @@ fun IslandHost(
     val screenW = LocalConfiguration.current.screenWidthDp
     val primary = shown.primary
     val h = settings.heightDp
-    val targetW = when (mode) {
-        Mode.IDLE -> settings.widthDp
-        Mode.COMPACT -> settings.compactWidthDp()
-        Mode.EXPANDED -> screenW - 30
-    }
-    val targetH = if (mode == Mode.EXPANDED && primary != null) expandedHeightDp(primary) else h
+    val (targetW, targetH) = IslandGeometry.size(mode, primary, settings, screenW)
     val targetR = if (mode == Mode.EXPANDED) maxOf(14, 38 * settings.cornerPercent / 50) else h * settings.cornerPercent / 100
 
     val spec = animationSpecFor<androidx.compose.ui.unit.Dp>(settings.animStyle, settings.animSpeed)
@@ -214,14 +211,21 @@ fun IslandHost(
                         }
                         .then(if (v < 1f) Modifier.blur((4f * (1f - v)).dp) else Modifier),
                 ) {
+                    // Cada contenido se dibuja ya a su tamaño final, pegado arriba y centrado:
+                    // la isla crece o encoge a su alrededor y el contenido no se mueve ni se recoloca.
                     AnimatedContent(
                         targetState = mode to primary,
+                        modifier = Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true),
+                        contentAlignment = Alignment.TopCenter,
                         contentKey = { (m, a) -> m to a.key },
                         transitionSpec = {
-                            (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(320, delayMillis = 60), initialScale = 0.97f)) togetherWith fadeOut(tween(110))
+                            ((fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(320, delayMillis = 60), initialScale = 0.97f)) togetherWith fadeOut(tween(110)))
+                                .using(null)
                         },
                         label = "content",
                     ) { (m, a) ->
+                        val (cw, ch) = IslandGeometry.size(m, a, settings, screenW)
+                        Box(Modifier.requiredSize(cw.dp, ch.dp)) {
                         if (m == Mode.EXPANDED) {
                             ExpandedContent(a, now, topPad = (h + 4).dp) { run ->
                                 run()
@@ -230,6 +234,7 @@ fun IslandHost(
                             }
                         } else {
                             CompactContent(a, h, now)
+                        }
                         }
                     }
                 }
