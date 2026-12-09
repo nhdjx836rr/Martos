@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.tween
@@ -97,6 +99,8 @@ fun VolumeHud(
     onContentSize: (Int, Int) -> Unit = { _, _ -> },
     /** Cambiar otro volumen desde el panel (mantener pulsada la barra). */
     onStream: (StreamDef, Int) -> Unit = { _, _ -> },
+    /** Abre los ajustes de sonido del sistema (para lo que Android no deja tocar, como el asistente). */
+    onSettings: () -> Unit = {},
 ) {
     val s = settings
     val place = VolumeLogic.window(s).place
@@ -198,16 +202,26 @@ fun VolumeHud(
                 // El menú ocupa siempre su sitio (invisible si está cerrado): la ventana no cambia de tamaño
                 // al abrirlo o cerrarlo, y la barra no da tirones.
                 val open = state.menuOpen
-                val a by animateFloatAsState(if (open) 1f else 0f, tween(180), label = "menu")
+                // Se estira desde la barra: crece desde el borde que la toca, con un pelín de rebote.
+                val grow by animateFloatAsState(if (open) 1f else 0f, if (open) spring(0.72f, 420f) else tween(170), label = "panel")
+                val fade by animateFloatAsState(if (open) 1f else 0f, tween(if (open) 120 else 150), label = "panelFade")
+                val (ox, oy) = VolumeLogic.panelOrigin(place, s.volumeLeft)
                 Box(
                     Modifier
-                        .graphicsLayer { alpha = a }
+                        .graphicsLayer {
+                            alpha = fade
+                            transformOrigin = TransformOrigin(ox, oy)
+                            val g = grow
+                            if (vertical) { scaleX = 0.15f + 0.85f * g; scaleY = 0.55f + 0.45f * g }
+                            else { scaleX = 0.55f + 0.45f * g; scaleY = 0.15f + 0.85f * g }
+                        }
                         .onGloballyPositioned { if (open) zones["menu"] = it.boundsInRoot() },
                 ) {
                     VolumePanel(
                         state, vertical, s, bg, ink, fg, enabled = open,
                         onRinger = { onRinger(it); onTouch() },
                         onStream = { d, p -> onStream(d, p); onTouch() },
+                        onSettings = { onSettings(); onTouch() },
                     )
                 }
             }
@@ -364,56 +378,61 @@ private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color
 }
 
 /**
- * Lo que sale al mantener pulsada la barra: el modo (Sonido, Vibración, Silencio) y una barrita por cada volumen.
- * De lado van en vertical, en fila y del mismo alto que la barra; arriba o abajo, en horizontal y en columna.
+ * Lo que sale al mantener pulsada la barra: el modo (Sonido, Vibración, Silencio), un botón a los ajustes
+ * del sistema y una pildorita fina por cada volumen, del mismo estilo que la barra.
+ * De lado: botones en columna y pildoritas en fila, todo del mismo alto que la barra.
+ * Arriba o abajo: botones en fila y pildoritas una debajo de otra, del mismo ancho.
  */
 @Composable
 private fun VolumePanel(
     st: VolumeHudState, vertical: Boolean, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean,
-    onRinger: (Ringer) -> Unit, onStream: (StreamDef, Int) -> Unit,
+    onRinger: (Ringer) -> Unit, onStream: (StreamDef, Int) -> Unit, onSettings: () -> Unit,
 ) {
-    val card = Modifier.clip(RoundedCornerShape(24.dp)).background(bg).padding(12.dp)
+    val onAccent = if (accent.luminanceish() > 0.6f) Color.Black else Color.White
+    val buttons: @Composable () -> Unit = {
+        listOf(Ringer.SOUND, Ringer.VIBRATE, Ringer.SILENT).forEach { r ->
+            val on = r == st.ringer
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(if (on) accent else bg)
+                    .clickable(enabled = enabled) { onRinger(r) },
+                contentAlignment = Alignment.Center,
+            ) { RingerGlyph(r, if (on) onAccent else ink, Modifier.size(18.dp)) }
+        }
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(bg).clickable(enabled = enabled, onClick = onSettings),
+            contentAlignment = Alignment.Center,
+        ) { Canvas(Modifier.size(18.dp)) { gear(ink) } }
+    }
     if (vertical) {
-        Column(card, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            RingerMenu(st.ringer, vertical = false, bg = ink.copy(alpha = 0.08f), ink = ink, accent = accent, enabled = enabled, iconsOnly = true, onPick = onRinger)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                st.streams.forEach { lv ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${lv.percent}", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        MiniSlider(lv, true, ink, accent, enabled, Modifier.width(34.dp).height((s.volumeLengthDp - 110).coerceAtLeast(110).dp), onStream)
-                        StreamGlyph(lv.def.icon, ink, Modifier.size(18.dp))
-                    }
-                }
-            }
+        val len = s.volumeLengthDp.dp
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.height(len), verticalArrangement = Arrangement.SpaceEvenly) { buttons() }
+            st.streams.forEach { lv -> MiniPill(lv, true, s, bg, ink, accent, enabled, Modifier.width(28.dp).height(len), onStream) }
         }
     } else {
-        Column(card.width(s.volumeLengthDp.coerceAtLeast(300).dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                RingerMenu(st.ringer, vertical = false, bg = ink.copy(alpha = 0.08f), ink = ink, accent = accent, enabled = enabled, onPick = onRinger)
-            }
-            st.streams.forEach { lv ->
-                Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StreamGlyph(lv.def.icon, ink, Modifier.size(18.dp))
-                    Text(lv.def.label, Modifier.width(96.dp), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    MiniSlider(lv, false, ink, accent, enabled, Modifier.weight(1f).height(10.dp), onStream)
-                    Text("${lv.percent}", Modifier.width(26.dp), color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
+        val w = s.volumeLengthDp.coerceAtLeast(260).dp
+        Column(Modifier.width(w), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { buttons() }
+            st.streams.forEach { lv -> MiniPill(lv, false, s, bg, ink, accent, enabled, Modifier.fillMaxWidth().height(30.dp), onStream) }
         }
     }
 }
 
-/** Barrita de un volumen: tocar pone el volumen donde tocas y arrastrar lo mueve. */
+/** Pildorita de un volumen, como la barra pero fina: tocar pone el volumen donde tocas y arrastrar lo mueve. */
 @Composable
-private fun MiniSlider(lv: StreamLevel, vertical: Boolean, ink: Color, accent: Color, enabled: Boolean, modifier: Modifier, onStream: (StreamDef, Int) -> Unit) {
+private fun MiniPill(
+    lv: StreamLevel, vertical: Boolean, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean,
+    modifier: Modifier, onStream: (StreamDef, Int) -> Unit,
+) {
     val level by animateFloatAsState(lv.percent / 100f, spring(0.8f, Spring.StiffnessMediumLow), label = "stream")
     val latest by rememberUpdatedState(onStream)
     val def = lv.def
     val at = { p: Offset, w: Int, h: Int -> VolumeLogic.percentAt(p.x, p.y, w.toFloat(), h.toFloat(), vertical) }
+    val onAccent = if (accent.luminanceish() > 0.6f) Color.Black else Color.White
     Box(
         modifier
             .clip(CircleShape)
-            .background(ink.copy(alpha = 0.14f))
+            .background(bg)
             .pointerInput(enabled, vertical) {
                 if (!enabled) return@pointerInput
                 detectTapGestures { p -> latest(def, at(p, size.width, size.height)) }
@@ -421,11 +440,31 @@ private fun MiniSlider(lv: StreamLevel, vertical: Boolean, ink: Color, accent: C
             .pointerInput(enabled, vertical) {
                 if (!enabled) return@pointerInput
                 detectDragGestures { change, _ -> change.consume(); latest(def, at(change.position, size.width, size.height)) }
-            },
+            }
+            .semantics { contentDescription = "${def.label} ${lv.percent}%" },
     ) {
-        if (vertical) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).clip(CircleShape).background(accent))
-        else Box(Modifier.fillMaxHeight().fillMaxWidth(level).clip(CircleShape).background(accent))
+        if (vertical) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(accent))
+            if (s.showPercent) Text("${lv.percent}", Modifier.align(Alignment.TopCenter).padding(top = 8.dp), color = if (level > 0.9f) onAccent else ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            StreamGlyph(def.icon, if (level > 0.1f) onAccent else ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).size(14.dp))
+        } else {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(level).background(accent))
+            StreamGlyph(def.icon, if (level > 0.12f) onAccent else ink, Modifier.align(Alignment.CenterStart).padding(start = 10.dp).size(14.dp))
+            Text(def.label, Modifier.align(Alignment.CenterStart).padding(start = 32.dp), color = if (level > 0.45f) onAccent else ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (s.showPercent) Text("${lv.percent}", Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), color = if (level > 0.92f) onAccent else ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
+}
+
+private fun DrawScope.gear(color: Color) {
+    val w = size.width; val c = Offset(w / 2, size.height / 2); val sw = w * 0.1f
+    for (i in 0 until 8) {
+        val a = Math.toRadians(i * 45.0)
+        val dx = kotlin.math.cos(a).toFloat(); val dy = kotlin.math.sin(a).toFloat()
+        drawLine(color, Offset(c.x + dx * w * 0.3f, c.y + dy * w * 0.3f), Offset(c.x + dx * w * 0.44f, c.y + dy * w * 0.44f), sw * 1.4f, StrokeCap.Round)
+    }
+    drawCircle(color, w * 0.28f, c, style = Stroke(sw))
+    drawCircle(color, w * 0.1f, c)
 }
 
 @Composable
@@ -454,17 +493,6 @@ private fun StreamGlyph(icon: StreamIcon, color: Color, modifier: Modifier) = Ca
             drawLine(color, Offset(w * 0.5f, h * 0.55f), Offset(w * 0.64f, h * 0.64f), sw, StrokeCap.Round)
             drawLine(color, Offset(w * 0.12f, h * 0.2f), Offset(w * 0.28f, h * 0.08f), sw, StrokeCap.Round)
             drawLine(color, Offset(w * 0.88f, h * 0.2f), Offset(w * 0.72f, h * 0.08f), sw, StrokeCap.Round)
-        }
-        StreamIcon.ASSISTANT -> {
-            val c = Offset(w * 0.5f, h * 0.5f)
-            val p = Path().apply {
-                moveTo(c.x, h * 0.06f)
-                quadraticTo(c.x + w * 0.06f, c.y - h * 0.06f, w * 0.94f, c.y)
-                quadraticTo(c.x + w * 0.06f, c.y + h * 0.06f, c.x, h * 0.94f)
-                quadraticTo(c.x - w * 0.06f, c.y + h * 0.06f, w * 0.06f, c.y)
-                quadraticTo(c.x - w * 0.06f, c.y - h * 0.06f, c.x, h * 0.06f); close()
-            }
-            drawPath(p, color)
         }
     }
 }

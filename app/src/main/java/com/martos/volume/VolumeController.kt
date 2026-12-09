@@ -143,13 +143,25 @@ class VolumeController(
         }
     }
 
-    /** Otro volumen desde el panel. Si Android no deja (tono en silencio sin permiso), se queda como estaba. */
+    /** Otro volumen desde el panel. Subir tono o notificaciones en vibración o silencio pone el móvil en Sonido. */
     private fun setStream(d: StreamDef, p: Int) {
+        if (VolumeLogic.wakesSound(d.stream, p, state.ringer)) {
+            RingerEcho.lastOwnChangeMs = System.currentTimeMillis()
+            runCatching { audio.ringerMode = AudioManager.RINGER_MODE_NORMAL }
+        }
         runCatching {
             val idx = VolumeLogic.index(p, audio.getStreamMinVolume(d.stream), audio.getStreamMaxVolume(d.stream))
             audio.setStreamVolume(d.stream, idx, 0)
         }
         refresh()
+    }
+
+    /** Ajustes de sonido del sistema: ahí está lo que Android no deja tocar a otras apps (como el volumen del asistente). */
+    private fun openSoundSettings() {
+        hide()
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     private fun show() {
@@ -228,7 +240,7 @@ class VolumeController(
             (owner as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
             (owner as? ViewModelStoreOwner)?.let { setViewTreeViewModelStoreOwner(it) }
             setContent {
-                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide, onDismiss = ::hide, onContentSize = ::onContentSize, onStream = ::setStream)
+                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide, onDismiss = ::hide, onContentSize = ::onContentSize, onStream = ::setStream, onSettings = ::openSoundSettings)
             }
 
         }

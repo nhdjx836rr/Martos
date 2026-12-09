@@ -11,7 +11,7 @@ data class VolumeWindow(val widthDp: Int, val heightDp: Int, val place: Place) {
 }
 
 /** Dibujo de cada volumen del panel. */
-enum class StreamIcon { CALL, RING, NOTIFICATION, ALARM, ASSISTANT }
+enum class StreamIcon { CALL, RING, NOTIFICATION, ALARM }
 
 /** Un volumen de Android que se puede tocar desde el panel (mantener pulsada la barra). */
 data class StreamDef(val stream: Int, val label: String, val icon: StreamIcon)
@@ -22,15 +22,26 @@ data class StreamLevel(val def: StreamDef, val percent: Int)
 object VolumeLogic {
     /**
      * Los volúmenes del panel, en orden. Números de AudioManager copiados para no depender de Android en los tests:
-     * llamada 0, tono 2, alarma 4, notificaciones 5, asistente 11 (no todos los móviles lo tienen: si no, no sale).
+     * llamada 0, tono 2, alarma 4, notificaciones 5. El del asistente (Gemini) no está: Android no deja
+     * que otras apps lo cambien, así que el panel lleva un botón a los ajustes de sonido del sistema.
      */
     val STREAMS = listOf(
         StreamDef(0, "Llamadas", StreamIcon.CALL),
         StreamDef(2, "Tono", StreamIcon.RING),
         StreamDef(5, "Notificaciones", StreamIcon.NOTIFICATION),
         StreamDef(4, "Alarma", StreamIcon.ALARM),
-        StreamDef(11, "Asistente", StreamIcon.ASSISTANT),
     )
+
+    /** Subir el tono o las notificaciones con el móvil en vibración o silencio lo pone en Sonido. */
+    fun wakesSound(stream: Int, percent: Int, ringer: Ringer): Boolean =
+        (stream == 2 || stream == 5) && percent > 0 && ringer != Ringer.SOUND
+
+    /** Desde dónde se estira el panel: el borde que toca la barra (x, y de 0 a 1). */
+    fun panelOrigin(place: VolumeWindow.Place, left: Boolean): Pair<Float, Float> = when (place) {
+        VolumeWindow.Place.SIDE -> (if (left) 0f else 1f) to 0.5f
+        VolumeWindow.Place.BOTTOM -> 0.5f to 1f
+        VolumeWindow.Place.TOP -> 0.5f to 0f
+    }
 
     /** Paso de volumen (entre el mínimo y el máximo de ese volumen) para un porcentaje. */
     fun index(percent: Int, min: Int, max: Int): Int =

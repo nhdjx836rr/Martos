@@ -100,8 +100,9 @@ class VolumeLogicTest {
     }
 
     @Test fun long_press_panel_lists_every_android_volume_in_order() {
-        assertEquals(listOf("Llamadas", "Tono", "Notificaciones", "Alarma", "Asistente"), VolumeLogic.STREAMS.map { it.label })
-        assertEquals(listOf(0, 2, 5, 4, 11), VolumeLogic.STREAMS.map { it.stream })
+        // El del asistente no sale: Android no deja a otras apps cambiarlo.
+        assertEquals(listOf("Llamadas", "Tono", "Notificaciones", "Alarma"), VolumeLogic.STREAMS.map { it.label })
+        assertEquals(listOf(0, 2, 5, 4), VolumeLogic.STREAMS.map { it.stream })
     }
 
     @Test fun percent_to_step_respects_the_minimum_of_each_volume() {
@@ -110,5 +111,20 @@ class VolumeLogicTest {
         assertEquals(8, VolumeLogic.index(50, min = 0, max = 15))
         assertEquals(0, VolumeLogic.index(-20, min = 0, max = 15))
         assertEquals(7, VolumeLogic.index(250, min = 1, max = 7))
+    }
+
+    @Test fun raising_notifications_or_ring_turns_sound_mode_on() {
+        assertEquals(true, VolumeLogic.wakesSound(stream = 5, percent = 30, ringer = Ringer.SILENT))
+        assertEquals(true, VolumeLogic.wakesSound(stream = 2, percent = 30, ringer = Ringer.VIBRATE))
+        assertEquals(false, VolumeLogic.wakesSound(stream = 5, percent = 0, ringer = Ringer.SILENT))
+        assertEquals(false, VolumeLogic.wakesSound(stream = 5, percent = 30, ringer = Ringer.SOUND))
+        assertEquals(false, VolumeLogic.wakesSound(stream = 4, percent = 30, ringer = Ringer.SILENT))
+    }
+
+    @Test fun panel_grows_out_of_the_bar() {
+        assertEquals(1f to 0.5f, VolumeLogic.panelOrigin(VolumeWindow.Place.SIDE, left = false))
+        assertEquals(0f to 0.5f, VolumeLogic.panelOrigin(VolumeWindow.Place.SIDE, left = true))
+        assertEquals(0.5f to 1f, VolumeLogic.panelOrigin(VolumeWindow.Place.BOTTOM, left = false))
+        assertEquals(0.5f to 0f, VolumeLogic.panelOrigin(VolumeWindow.Place.TOP, left = false))
     }
 }
