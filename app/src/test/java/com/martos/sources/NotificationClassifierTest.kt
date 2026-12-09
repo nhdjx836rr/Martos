@@ -128,4 +128,16 @@ class NotificationClassifierTest {
         assertEquals(null, classify(n(pkg = "com.android.systemui", ongoing = true, title = "USB conectado")))
     }
 
+
+    @Test fun classifier_clock_with_only_visible_time_text_counts_up_from_it() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = null).copy(visibleElapsedMs = 65_000)) as IslandActivity.Timer
+        assertEquals(10_000L - 65_000L, a.baseElapsed)
+        assertEquals(false, a.countDown)
+    }
+
+    @Test fun classifier_clock_timer_text_counts_down() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "Temporizador").copy(visibleElapsedMs = 30_000)) as IslandActivity.Timer
+        assertEquals(40_000L, a.baseElapsed)
+        assertEquals(true, a.countDown)
+    }
 }

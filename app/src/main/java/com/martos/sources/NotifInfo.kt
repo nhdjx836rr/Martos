@@ -29,4 +29,6 @@ data class NotifInfo(
     /** Inicio real (hora del reloj, ms) del cronómetro que la app dibuja en su propia vista, si lo tiene. */
     val customChronoStart: Long? = null,
     val customChronoCountDown: Boolean = false,
+    /** Tiempo que el aviso enseña como texto ("01:05"), si no hay otra forma de saberlo. */
+    val visibleElapsedMs: Long? = null,
 )

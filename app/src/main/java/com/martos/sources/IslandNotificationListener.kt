@@ -62,15 +62,15 @@ class IslandNotificationListener : NotificationListenerService() {
         if (sbn.packageName == packageName) return
         val n = sbn.notification ?: return
         // Los resúmenes de grupo duplican mensajes; pero un aviso fijo (cronómetro, grabadora) puede ser el único.
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && !sbn.isOngoing) return
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && !NotifSignals.isOngoing(n.flags, sbn.isOngoing)) return
         val known = !seen.add(sbn.key)
         val info = sbn.toInfo(n, fromSweep = fromSweep, silentUpdate = known && (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0))
         val activity = NotificationClassifier.classify(info, blocked, System.currentTimeMillis())
-        if (sbn.isOngoing || sbn.packageName in CUSTOM_VIEW_APPS) {
+        if (info.ongoing || sbn.packageName in CUSTOM_VIEW_APPS) {
             val yn = { b: Boolean -> if (b) "sí" else "no" }
             val entry = "${info.appName}: fija ${yn(info.ongoing)} · crono ${yn(info.usesChronometer)}" +
                 " · vista propia ${yn(n.contentView != null || n.bigContentView != null)}" +
-                " · tiempo leído ${yn(info.customChronoStart != null)} · ${n.category ?: "sin categoría"}" +
+                " · tiempo leído ${yn(info.customChronoStart != null || info.visibleElapsedMs != null)} · ${n.category ?: "sin categoría"}" +
                 " → ${activity?.kind?.name ?: "nada"}"
             com.martos.island.IslandDiagnostics.update { it.withOngoing(entry) }
         }
@@ -112,6 +112,27 @@ class IslandNotificationListener : NotificationListenerService() {
         wall to c.isCountDown
     }.getOrNull()
 
+    /** El tiempo que el aviso enseña escrito: en su título/texto o en su propia vista. */
+    private fun visibleTime(n: Notification): Long? {
+        val e = n.extras
+        listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT).forEach { k ->
+            NotifSignals.parseClock(e.getCharSequence(k)?.toString())?.let { return it }
+        }
+        return runCatching {
+            val rv = n.contentView ?: n.bigContentView ?: return@runCatching null
+            val texts = ArrayList<String>()
+            collectTexts(rv.apply(this, android.widget.FrameLayout(this)), texts)
+            texts.firstNotNullOfOrNull { NotifSignals.parseClock(it) }
+        }.getOrNull()
+    }
+
+    private fun collectTexts(v: android.view.View, out: MutableList<String>) {
+        when (v) {
+            is android.widget.TextView -> out += v.text.toString()
+            is android.view.ViewGroup -> (0 until v.childCount).forEach { collectTexts(v.getChildAt(it), out) }
+        }
+    }
+
     private fun findChronometer(v: android.view.View): android.widget.Chronometer? = when (v) {
         is android.widget.Chronometer -> v
         is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findChronometer(v.getChildAt(it)) }
@@ -140,7 +161,7 @@ class IslandNotificationListener : NotificationListenerService() {
             category = n.category,
             title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
             text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString(),
-            ongoing = isOngoing,
+            ongoing = NotifSignals.isOngoing(n.flags, isOngoing),
             usesChronometer = e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER),
             chronometerCountDown = e.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
             whenMs = n.`when`,
@@ -159,7 +180,9 @@ class IslandNotificationListener : NotificationListenerService() {
             appIcon = iconOf(packageName),
         ).let { info ->
             val chrono = if (packageName in CUSTOM_VIEW_APPS) customChrono(n) else null
-            if (chrono == null) info else info.copy(customChronoStart = chrono.first, customChronoCountDown = chrono.second)
+            val withChrono = if (chrono == null) info else info.copy(customChronoStart = chrono.first, customChronoCountDown = chrono.second)
+            if (packageName != NotificationClassifier.DESKCLOCK || chrono != null || withChrono.usesChronometer) withChrono
+            else withChrono.copy(visibleElapsedMs = visibleTime(n))
         }
     }
 }

@@ -33,6 +33,16 @@ object NotificationClassifier {
                     }
                 },
             )
+            n.pkg == DESKCLOCK && !n.usesChronometer && n.customChronoStart == null && n.visibleElapsedMs != null -> {
+                val words = (n.title.orEmpty() + " " + n.text.orEmpty()).lowercase()
+                val down = "temporizador" in words || "timer" in words
+                IslandActivity.Timer(
+                    key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
+                    label = if (down) "Temporizador" else "Cronómetro",
+                    baseElapsed = if (down) now + n.visibleElapsedMs else now - n.visibleElapsedMs,
+                    countDown = down, running = true, own = false,
+                )
+            }
             n.pkg == DESKCLOCK && (n.usesChronometer || n.customChronoStart != null) -> {
                 val down = if (n.customChronoStart != null) n.customChronoCountDown else n.chronometerCountDown
                 IslandActivity.Timer(
