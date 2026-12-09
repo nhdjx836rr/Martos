@@ -30,4 +30,8 @@ object IslandGeometry {
     /** Al cambiar de actividad la isla se aplasta y estira un poco; poco, para que no asome la cámara. */
     const val SWAP_SQUASH = 0.95f
     const val SWAP_STRETCH = 1.04f
+
+    /** Burbuja de la otra actividad: más pequeña que la isla y pegada a ella, para no tapar el wifi ni la batería. */
+    fun bubbleDp(islandHeightDp: Int): Int = Math.round(islandHeightDp * 0.7f).coerceAtLeast(20)
+    const val BUBBLE_GAP_DP = 4
 }

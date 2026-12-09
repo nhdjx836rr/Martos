@@ -182,14 +182,15 @@ fun IslandHost(
     val glowColor = Color(settings.glowColorArgb)
     val shape = RoundedCornerShape(IslandGeometry.corner(r.value).dp)
     val secondary = shown.secondary?.takeIf { IslandGeometry.showsBubble(mode, hasSecondary = true) }
-    val bubbleSize = h.dp
+    val bubbleSize = IslandGeometry.bubbleDp(h).dp
+    val gap = IslandGeometry.BUBBLE_GAP_DP.dp
 
     // La ventana solo cambia de tamaño al empezar y al terminar cada animación, no en cada frame.
     val start = remember(targetW, targetH) { w to hh }
     val settled = w == targetW.dp && hh == targetH.dp
     val frameW = if (settled) targetW.dp else maxOf(start.first, targetW.dp)
     val frameH = if (settled) targetH.dp else maxOf(start.second, targetH.dp)
-    val side = if (secondary != null) (bubbleSize + 6.dp) * 2 else 0.dp
+    val side = if (secondary != null) (bubbleSize + gap) * 2 else 0.dp
     val pad = IslandHostFrame.PAD_DP.dp
     val touchW = frameW + side + pad * 2
     val touchH = frameH + pad * 2
@@ -200,7 +201,7 @@ fun IslandHost(
     ) {
     Row(
         Modifier.graphicsLayer { alpha = hideAlpha },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.Top,
     ) {
         if (secondary != null) Spacer(Modifier.width(bubbleSize))
@@ -264,6 +265,7 @@ fun IslandHost(
             val b = bubble.value
             Box(
                 Modifier
+                    .padding(top = (h.dp - bubbleSize) / 2) // centrada a la altura de la isla
                     .graphicsLayer {
                         val s = if (phase == SwapPhase.OUT) 0.25f + 0.75f * b else b.coerceAtLeast(0.01f)
                         scaleX = s; scaleY = s

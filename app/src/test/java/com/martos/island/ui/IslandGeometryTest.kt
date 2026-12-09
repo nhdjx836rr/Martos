@@ -55,4 +55,11 @@ class IslandGeometryTest {
         assert(IslandGeometry.SWAP_SQUASH >= 0.94f) { "squash ${IslandGeometry.SWAP_SQUASH}" }
         assert(IslandGeometry.SWAP_STRETCH <= 1.05f) { "stretch ${IslandGeometry.SWAP_STRETCH}" }
     }
+
+    @Test fun the_side_bubble_is_small_and_close_so_it_does_not_cover_the_wifi_icon() {
+        assertEquals(27, IslandGeometry.bubbleDp(38)) // antes 38: tapaba el wifi
+        assertEquals(21, IslandGeometry.bubbleDp(30))
+        assertEquals(20, IslandGeometry.bubbleDp(24)) // nunca tan pequeña que no se pueda tocar
+        assertEquals(4, IslandGeometry.BUBBLE_GAP_DP)
+    }
 }
