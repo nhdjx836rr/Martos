@@ -24,7 +24,10 @@ jobs:
         run: |
           if [ -n "$MARTOS_KEYSTORE_B64" ]; then
             # Al pegar el secreto desde el móvil se cuelan espacios y saltos de línea: se quitan antes de leerlo.
-            printf '%s' "$MARTOS_KEYSTORE_B64" | tr -d ' \n\r\t' | base64 -d > "$RUNNER_TEMP/martos.p12"
+            CLEAN=$(printf '%s' "$MARTOS_KEYSTORE_B64" | tr -d ' \n\r\t')
+            # Solo longitudes, nunca el contenido (los registros son públicos).
+            echo "Secreto: ${#CLEAN} caracteres (deben ser 5624); raros: $(printf '%s' "$CLEAN" | tr -d 'A-Za-z0-9+/=' | wc -c)"
+            printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/martos.p12"
             echo "Firma: $(wc -c < "$RUNNER_TEMP/martos.p12") bytes (debe ser 4216)"
             echo "MARTOS_KEYSTORE_FILE=$RUNNER_TEMP/martos.p12" >> "$GITHUB_ENV"
           fi
