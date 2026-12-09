@@ -23,7 +23,9 @@ jobs:
           MARTOS_KEYSTORE_B64: ${{ secrets.MARTOS_KEYSTORE_B64 }}
         run: |
           if [ -n "$MARTOS_KEYSTORE_B64" ]; then
-            echo "$MARTOS_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/martos.p12"
+            # Al pegar el secreto desde el móvil se cuelan espacios y saltos de línea: se quitan antes de leerlo.
+            printf '%s' "$MARTOS_KEYSTORE_B64" | tr -d ' \n\r\t' | base64 -d > "$RUNNER_TEMP/martos.p12"
+            echo "Firma: $(wc -c < "$RUNNER_TEMP/martos.p12") bytes (debe ser 4216)"
             echo "MARTOS_KEYSTORE_FILE=$RUNNER_TEMP/martos.p12" >> "$GITHUB_ENV"
           fi
       - name: Tests y APK
