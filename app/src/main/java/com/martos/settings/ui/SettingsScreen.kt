@@ -131,9 +131,6 @@ fun SettingsScreen(
             SwitchRow("Vibración al tocar", settings.haptics) { v -> onChange { it.copy(haptics = v) } }
         }
 
-        Section("Pantalla completa") {
-            SwitchRow("Ocultar en vídeos y juegos", settings.hideInFullscreen) { v -> onChange { it.copy(hideInFullscreen = v) } }
-        }
         Spacer(Modifier.height(40.dp))
     }
 }

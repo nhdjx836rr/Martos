@@ -12,7 +12,6 @@ data class IslandDiagnostics(
     val windowError: String? = null,
     val visible: Boolean = false,
     val hiddenReason: String? = null,
-    val systemBarsVisible: Boolean = true,
     val activity: String? = null,
 ) {
     fun lines(): List<String> = buildList {
@@ -24,7 +23,6 @@ data class IslandDiagnostics(
             else -> "sin añadir"
         })
         add("Isla: " + if (visible) "visible" else "oculta" + (hiddenReason?.let { " ($it)" } ?: ""))
-        add("Barra de estado: " + if (systemBarsVisible) "visible" else "oculta")
         add("Mostrando: " + (activity ?: "nada (reposo)"))
     }
 

@@ -41,7 +41,6 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private var settings by mutableStateOf(IslandSettings())
     private var state by mutableStateOf(IslandState(null, null))
-    private var systemBarsVisible by mutableStateOf(true)
 
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -85,11 +84,6 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
             setContent { IslandHost(state = state, settings = settings) }
-            setOnApplyWindowInsetsListener { _, insets ->
-                val visible = insets.isVisible(WindowInsets.Type.statusBars())
-                if (visible != systemBarsVisible) { systemBarsVisible = visible; applyVisibility() }
-                insets
-            }
         }
         view = v
         updatePosition(apply = false)
@@ -119,24 +113,16 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Oculta (pantalla completa o isla desactivada): vista GONE, así no tapa nada.
+     * Oculta (isla desactivada): vista GONE, así no tapa nada.
      * En reposo: visible pero sin recibir toques, para no bloquear la barra de estado.
      */
     private fun applyVisibility() {
         val v = view ?: return
-        val hidden = !settings.enabled || (settings.hideInFullscreen && !systemBarsVisible)
+        val reason = IslandVisibility.hiddenReason(settings)
+        val hidden = reason != null
         v.visibility = if (hidden) View.GONE else View.VISIBLE
         IslandDiagnostics.update {
-            it.copy(
-                visible = !hidden,
-                hiddenReason = when {
-                    !settings.enabled -> "desactivada en la app"
-                    hidden -> "pantalla completa"
-                    else -> null
-                },
-                systemBarsVisible = systemBarsVisible,
-                activity = state.primary?.kind?.name,
-            )
+            it.copy(visible = !hidden, hiddenReason = reason, activity = state.primary?.kind?.name)
         }
         val untouchable = hidden || state.primary == null
         val old = params.flags
