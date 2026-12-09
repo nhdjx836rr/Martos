@@ -20,12 +20,20 @@ import com.martos.home.HomeScreen
 import com.martos.home.PermissionRow
 import com.martos.island.IslandService
 import com.martos.permissions.PermissionState
+import com.martos.settings.IslandSettings
+import com.martos.settings.SettingsStore
+import com.martos.settings.ui.AppFilterScreen
+import com.martos.settings.ui.SettingsScreen
 import com.martos.ui.theme.MartosTheme
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var permissions by mutableStateOf(PermissionState(false, false, false))
     private var islandOn by mutableStateOf(false)
     private var screen by mutableStateOf(Screen.HOME)
+    private val store by lazy { SettingsStore(this) }
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
@@ -35,7 +43,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             MartosTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
+                    BackHandler(enabled = screen != Screen.HOME) { screen = if (screen == Screen.APPS) Screen.CUSTOMIZE else Screen.HOME }
+                    val settings by store.settings.collectAsState(initial = IslandSettings())
                     when (screen) {
                         Screen.HOME -> HomeScreen(
                             permissions = permissions,
@@ -45,7 +54,17 @@ class MainActivity : ComponentActivity() {
                             onCustomize = { screen = Screen.CUSTOMIZE },
                             onStopwatch = { IslandActions.startOwnStopwatch() },
                         )
-                        Screen.CUSTOMIZE -> CustomizeEntry(onBack = { screen = Screen.HOME })
+                        Screen.CUSTOMIZE -> SettingsScreen(
+                            settings = settings,
+                            onChange = { f -> lifecycleScope.launch { store.update(f) } },
+                            onOpenApps = { screen = Screen.APPS },
+                            onBack = { screen = Screen.HOME },
+                        )
+                        Screen.APPS -> AppFilterScreen(
+                            blocked = settings.blockedPackages,
+                            onToggle = { pkg -> lifecycleScope.launch { store.update { s -> s.copy(blockedPackages = if (pkg in s.blockedPackages) s.blockedPackages - pkg else s.blockedPackages + pkg) } } },
+                            onBack = { screen = Screen.CUSTOMIZE },
+                        )
                     }
                 }
             }
@@ -75,5 +94,5 @@ class MainActivity : ComponentActivity() {
         },
     )
 
-    enum class Screen { HOME, CUSTOMIZE }
+    enum class Screen { HOME, CUSTOMIZE, APPS }
 }
