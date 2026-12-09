@@ -33,8 +33,12 @@ jobs:
           fi
       - name: Tests y APK
         env:
-          MARTOS_KEY_PASSWORD: ${{ secrets.MARTOS_KEY_PASSWORD }}
-        run: ./gradlew testDebugUnitTest assembleDebug --console=plain
+          RAW_KEY_PASSWORD: ${{ secrets.MARTOS_KEY_PASSWORD }}
+        run: |
+          # Igual que la firma: fuera espacios y saltos de línea colados al pegar. Solo se enseña la longitud.
+          export MARTOS_KEY_PASSWORD=$(printf '%s' "$RAW_KEY_PASSWORD" | tr -d ' \n\r\t')
+          echo "Contraseña: ${#MARTOS_KEY_PASSWORD} caracteres (deben ser 28)"
+          ./gradlew testDebugUnitTest assembleDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: Martos-debug-apk
