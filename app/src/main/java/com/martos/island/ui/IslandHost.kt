@@ -1,23 +1,230 @@
 package com.martos.island.ui
 
+import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.martos.island.model.IslandActivity
 import com.martos.island.model.IslandState
+import com.martos.island.model.Kind
 import com.martos.settings.IslandSettings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-/** Marcador provisional: la interfaz completa llega en la Task 5. */
+private enum class SwapPhase { NONE, OUT, IN }
+
+private val OutEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val InEasing = CubicBezierEasing(0.2f, 0.9f, 0.3f, 1f)
+
+/**
+ * La isla completa: píldora centrada en la cámara + burbuja secundaria a la derecha.
+ * Un hueco invisible a la izquierda, del mismo ancho que la burbuja, mantiene la isla centrada.
+ */
 @Composable
-fun IslandHost(state: IslandState, settings: IslandSettings, hidden: Boolean = false) {
-    if (hidden) return
-    Box(
-        Modifier
-            .size(settings.widthDp.dp, settings.heightDp.dp)
-            .background(Color(settings.colorArgb), RoundedCornerShape(settings.cornerPercent))
-    )
+fun IslandHost(
+    state: IslandState,
+    settings: IslandSettings,
+    hidden: Boolean = false,
+    ui: IslandUiState = remember { IslandUiState(System::currentTimeMillis) },
+) {
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    var swapped by remember { mutableStateOf(false) }
+    var phase by remember { mutableStateOf(SwapPhase.NONE) }
+    var lastSwapAt by remember { mutableLongStateOf(0L) }
+    if (state.secondary == null && swapped) swapped = false
+    val shown = if (swapped && state.secondary != null) IslandState(state.secondary, state.primary) else state
+
+    LaunchedEffect(shown.primary?.key, shown.primary) {
+        ui.onState(shown, fromSwap = System.currentTimeMillis() - lastSwapAt < 800)
+    }
+    val mode by ui.mode.collectAsState()
+    LaunchedEffect(Unit) { while (true) { delay(250); ui.tick(settings.collapseAfterMs) } }
+
+    // Reloj para cronómetros, llamadas, grabación y progreso de música.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val needsTicker = shown.primary?.kind in setOf(Kind.TIMER, Kind.CALL, Kind.RECORDING, Kind.MEDIA)
+    LaunchedEffect(needsTicker) { while (needsTicker) { now = System.currentTimeMillis(); delay(100) } }
+
+    // Geometría (dp)
+    val screenW = LocalConfiguration.current.screenWidthDp
+    val primary = shown.primary
+    val h = settings.heightDp
+    val targetW = when (mode) {
+        Mode.IDLE -> settings.widthDp
+        Mode.COMPACT -> settings.compactWidthDp()
+        Mode.EXPANDED -> screenW - 30
+    }
+    val targetH = if (mode == Mode.EXPANDED && primary != null) expandedHeightDp(primary) else h
+    val targetR = if (mode == Mode.EXPANDED) maxOf(14, 38 * settings.cornerPercent / 50) else h * settings.cornerPercent / 100
+
+    val spec = animationSpecFor<androidx.compose.ui.unit.Dp>(settings.animStyle, settings.animSpeed)
+    val w by animateDpAsState(targetW.dp, spec, label = "w")
+    val hh by animateDpAsState(targetH.dp, spec, label = "h")
+    val r by animateDpAsState(targetR.dp, spec, label = "r")
+    val hideAlpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "hide")
+
+    // Animación de intercambio (maqueta validada)
+    val content = remember { Animatable(1f) }      // 1 = visible
+    val sx = remember { Animatable(1f) }
+    val sy = remember { Animatable(1f) }
+    val bubble = remember { Animatable(1f) }       // 1 = fuera, en su sitio
+    var enterFromRight by remember { mutableStateOf(false) }
+
+    fun swap() {
+        if (phase != SwapPhase.NONE) return
+        if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        scope.launch {
+            phase = SwapPhase.OUT
+            launch { bubble.animateTo(0f, tween(200, easing = OutEasing)) }
+            content.animateTo(0f, tween(200, easing = OutEasing))
+            lastSwapAt = System.currentTimeMillis()
+            swapped = !swapped
+            phase = SwapPhase.IN
+            enterFromRight = true
+            launch {
+                sx.animateTo(1f, keyframes { durationMillis = 620; 1f at 0; 1.1f at 186; 0.96f at 372; 1.02f at 508; 1f at 620 })
+            }
+            launch {
+                sy.animateTo(1f, keyframes { durationMillis = 620; 1f at 0; 0.82f at 186; 1.06f at 372; 0.98f at 508; 1f at 620 })
+            }
+            launch {
+                bubble.snapTo(0f)
+                bubble.animateTo(1f, keyframes { durationMillis = 600; 0f at 0; 1.15f at 330; 0.96f at 480; 1f at 600 })
+            }
+            content.animateTo(1f, tween(500, easing = InEasing))
+            enterFromRight = false
+            phase = SwapPhase.NONE
+        }
+    }
+
+    val ctx = LocalContext.current
+    val base = if (settings.useMaterialYou && Build.VERSION.SDK_INT >= 31) dynamicDarkColorScheme(ctx).surfaceContainerLowest
+    else Color(settings.colorArgb)
+    val islandColor = base.copy(alpha = settings.alpha)
+    val glowColor = Color(settings.glowColorArgb)
+    val shape = RoundedCornerShape(r)
+    val secondary = shown.secondary
+    val bubbleSize = h.dp
+
+    Row(
+        Modifier.graphicsLayer { alpha = hideAlpha },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        if (secondary != null) Spacer(Modifier.width(bubbleSize))
+
+        Box(
+            Modifier
+                .graphicsLayer { scaleX = sx.value; scaleY = sy.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }
+                .size(w, hh)
+                .then(if (settings.glow) Modifier.shadow(18.dp, shape, ambientColor = glowColor, spotColor = glowColor).border(1.5.dp, glowColor, shape) else Modifier)
+                .clip(shape)
+                .background(islandColor)
+                .clickable(remember { MutableInteractionSource() }, indication = null) {
+                    if (settings.haptics && primary != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    ui.onTap()
+                },
+        ) {
+            if (primary != null && mode != Mode.IDLE) {
+                val v = content.value
+                val dir = if (enterFromRight) 22f else -18f
+                Box(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer {
+                            alpha = v
+                            translationX = (1f - v) * dir * density
+                            val s = 0.86f + 0.14f * v
+                            scaleX = s; scaleY = s
+                        }
+                        .then(if (v < 1f) Modifier.blur((4f * (1f - v)).dp) else Modifier),
+                ) {
+                    AnimatedContent(
+                        targetState = mode to primary.key,
+                        transitionSpec = {
+                            (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(320, delayMillis = 60), initialScale = 0.97f)) togetherWith fadeOut(tween(110))
+                        },
+                        label = "content",
+                    ) { (m, _) ->
+                        val a: IslandActivity = shown.primary ?: return@AnimatedContent
+                        if (m == Mode.EXPANDED) {
+                            ExpandedContent(a, now, topPad = (h + 4).dp) { run ->
+                                run()
+                                ui.onInteraction()
+                                if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        } else {
+                            CompactContent(a, h, now)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (secondary != null) {
+            val b = bubble.value
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        val s = if (phase == SwapPhase.OUT) 0.25f + 0.75f * b else b.coerceAtLeast(0.01f)
+                        scaleX = s; scaleY = s
+                        alpha = b.coerceIn(0f, 1f)
+                        translationX = (1f - b.coerceIn(0f, 1f)) * -42f * density
+                    }
+                    .size(bubbleSize)
+                    .then(if (settings.glow) Modifier.border(1.5.dp, glowColor, CircleShape) else Modifier)
+                    .clip(CircleShape)
+                    .background(islandColor)
+                    .clickable(onClickLabel = "Cambiar de actividad") { swap() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(leadingIcon(secondary), null, tint = secondary.kind.tint(), modifier = Modifier.size(bubbleSize * 0.5f))
+            }
+        }
+    }
 }

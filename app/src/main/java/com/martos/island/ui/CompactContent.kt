@@ -1,0 +1,135 @@
+package com.martos.island.ui
+
+import android.graphics.Bitmap
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.martos.island.model.ChargeEvent
+import com.martos.island.model.IslandActivity
+import com.martos.island.model.Kind
+
+private val Tabular = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, color = Color.White)
+
+/** Isla compacta: icono o carátula a la izquierda, dato clave a la derecha. La cámara queda en medio. */
+@Composable
+fun CompactContent(a: IslandActivity, heightDp: Int, now: Long) {
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        val tint = a.kind.tint()
+        if (a is IslandActivity.Media) {
+            AlbumArt(a.art, (heightDp - 12).dp, corner = 5.dp)
+        } else {
+            Icon(leadingIcon(a), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+        }
+        when (a) {
+            is IslandActivity.Media -> Equalizer(playing = a.isPlaying, color = tint, barHeight = 15.dp)
+            else -> Text(compactText(a, now), style = Tabular.copy(color = tint), fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+fun leadingIcon(a: IslandActivity) =
+    if (a is IslandActivity.SystemState) IslandIcons.forSystem(a.type) else IslandIcons.forKind(a.kind)
+
+fun compactText(a: IslandActivity, now: Long): String = when (a) {
+    is IslandActivity.Charging -> when (a.event) {
+        ChargeEvent.UNPLUGGED -> "${a.percent}%"
+        ChargeEvent.LOW -> "${a.percent}%"
+        else -> "${a.percent}%"
+    }
+    is IslandActivity.Timer -> IslandFormat.clock(IslandFormat.timerMillis(a, now), tenths = false)
+    is IslandActivity.Call -> a.ongoingSince?.let { IslandFormat.clock(now - it, tenths = false) } ?: "Llamada"
+    is IslandActivity.Alarm -> "Alarma"
+    is IslandActivity.Navigation -> a.distance ?: "Ruta"
+    is IslandActivity.Download -> a.progress?.let { "${(it * 100).toInt()}%" } ?: "…"
+    is IslandActivity.Recording -> IslandFormat.clock(now - a.since, tenths = false)
+    is IslandActivity.Notification -> "Nuevo"
+    is IslandActivity.SystemState -> a.label
+    is IslandActivity.Media -> a.title
+}
+
+/** Carátula real si la hay; si no, un disco de colores como en la maqueta. */
+@Composable
+fun AlbumArt(art: Any?, size: Dp, corner: Dp) {
+    val bmp = art as? Bitmap
+    if (bmp != null) {
+        Image(bmp.asImageBitmap(), null, Modifier.size(size).clip(RoundedCornerShape(corner)), contentScale = ContentScale.Crop)
+    } else {
+        Box(
+            Modifier.size(size).clip(RoundedCornerShape(corner)).background(
+                Brush.sweepGradient(listOf(Color(0xFFFF7A59), Color(0xFFFFCF5C), Color(0xFF7C6CFF), Color(0xFF2BC0E4), Color(0xFFFF7A59)))
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(size * 0.36f).clip(CircleShape).background(Color(0xFF16151C)))
+        }
+    }
+}
+
+@Composable
+fun Equalizer(playing: Boolean, color: Color, barHeight: Dp, bars: Int = 4) {
+    val inf = rememberInfiniteTransition(label = "eq")
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(bars) { i ->
+            val s by inf.animateFloat(
+                initialValue = 0.3f, targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(450 + i * 70, delayMillis = i * 90, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "bar$i",
+            )
+            Box(
+                Modifier.width(3.dp).height(barHeight)
+                    .graphicsLayer { scaleY = if (playing) s else 0.35f }
+                    .clip(RoundedCornerShape(2.dp)).background(color)
+            )
+        }
+    }
+}
+
+@Composable
+fun Ring(progress: Float, color: Color, size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = size.toPx() * 0.1f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val inset = stroke.width / 2
+        val arcSize = androidx.compose.ui.geometry.Size(this.size.width - stroke.width, this.size.height - stroke.width)
+        val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+        drawArc(Color.White.copy(alpha = 0.15f), 0f, 360f, false, topLeft, arcSize, style = stroke)
+        drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, topLeft, arcSize, style = stroke)
+    }
+}
+
