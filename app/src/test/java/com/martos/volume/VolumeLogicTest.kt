@@ -28,17 +28,17 @@ class VolumeLogicTest {
 
     @Test fun window_for_side_styles_has_room_for_the_bar_the_menu_and_the_bounce() {
         val s = IslandSettings(volumeStyle = VolumeStyle.PILL, volumeLengthDp = 200)
-        assertEquals(VolumeWindow(widthDp = 330, heightDp = 360, place = VolumeWindow.Place.SIDE), VolumeLogic.window(s))
+        assertEquals(VolumeWindow(widthDp = 400, heightDp = 360, place = VolumeWindow.Place.SIDE), VolumeLogic.window(s))
     }
 
     @Test fun window_for_bottom_style_takes_the_whole_width() {
         val s = IslandSettings(volumeStyle = VolumeStyle.BOTTOM, volumeLengthDp = 200)
-        assertEquals(VolumeWindow(widthDp = VolumeWindow.FULL, heightDp = 200, place = VolumeWindow.Place.BOTTOM), VolumeLogic.window(s))
+        assertEquals(VolumeWindow(widthDp = VolumeWindow.FULL, heightDp = 440, place = VolumeWindow.Place.BOTTOM), VolumeLogic.window(s))
     }
 
     @Test fun window_for_island_style_takes_the_whole_width_at_the_top() {
         val s = IslandSettings(volumeStyle = VolumeStyle.ISLAND, volumeLengthDp = 200)
-        assertEquals(VolumeWindow(widthDp = VolumeWindow.FULL, heightDp = 240, place = VolumeWindow.Place.TOP), VolumeLogic.window(s))
+        assertEquals(VolumeWindow(widthDp = VolumeWindow.FULL, heightDp = 480, place = VolumeWindow.Place.TOP), VolumeLogic.window(s))
     }
 
     @Test fun up_presses_reach_the_top_in_the_chosen_number_of_presses() {
@@ -97,5 +97,18 @@ class VolumeLogicTest {
         assertEquals(true, VolumeLogic.isOwnRingerEcho(nowMs = 10_500, ownChangeMs = 10_000))
         assertEquals(false, VolumeLogic.isOwnRingerEcho(nowMs = 13_000, ownChangeMs = 10_000))
         assertEquals(false, VolumeLogic.isOwnRingerEcho(nowMs = 10_500, ownChangeMs = 0))
+    }
+
+    @Test fun long_press_panel_lists_every_android_volume_in_order() {
+        assertEquals(listOf("Llamadas", "Tono", "Notificaciones", "Alarma", "Asistente"), VolumeLogic.STREAMS.map { it.label })
+        assertEquals(listOf(0, 2, 5, 4, 11), VolumeLogic.STREAMS.map { it.stream })
+    }
+
+    @Test fun percent_to_step_respects_the_minimum_of_each_volume() {
+        assertEquals(1, VolumeLogic.index(0, min = 1, max = 7))
+        assertEquals(15, VolumeLogic.index(100, min = 0, max = 15))
+        assertEquals(8, VolumeLogic.index(50, min = 0, max = 15))
+        assertEquals(0, VolumeLogic.index(-20, min = 0, max = 15))
+        assertEquals(7, VolumeLogic.index(250, min = 1, max = 7))
     }
 }

@@ -76,6 +76,8 @@ class VolumeHudState {
     var percent by mutableIntStateOf(0)
     var ringer by mutableStateOf(Ringer.SOUND)
     var menuOpen by mutableStateOf(false)
+    /** Los demás volúmenes de Android (llamadas, tono, notificaciones, alarma, asistente) para el panel. */
+    var streams by mutableStateOf(emptyList<StreamLevel>())
 }
 
 /**
@@ -93,6 +95,8 @@ fun VolumeHud(
     onDismiss: () -> Unit = {},
     /** Tamaño real de la barra (y del menú si está abierto), en píxeles. */
     onContentSize: (Int, Int) -> Unit = { _, _ -> },
+    /** Cambiar otro volumen desde el panel (mantener pulsada la barra). */
+    onStream: (StreamDef, Int) -> Unit = { _, _ -> },
 ) {
     val s = settings
     val place = VolumeLogic.window(s).place
@@ -200,7 +204,11 @@ fun VolumeHud(
                         .graphicsLayer { alpha = a }
                         .onGloballyPositioned { if (open) zones["menu"] = it.boundsInRoot() },
                 ) {
-                    RingerMenu(state.ringer, vertical, bg, ink, fg, enabled = open) { onRinger(it); onTouch() }
+                    VolumePanel(
+                        state, vertical, s, bg, ink, fg, enabled = open,
+                        onRinger = { onRinger(it); onTouch() },
+                        onStream = { d, p -> onStream(d, p); onTouch() },
+                    )
                 }
             }
             when (place) {
@@ -335,7 +343,7 @@ private fun Horizontal(level: Float, st: VolumeHudState, s: IslandSettings, fg: 
 }
 
 @Composable
-private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color, accent: Color, enabled: Boolean = true, onPick: (Ringer) -> Unit) {
+private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color, accent: Color, enabled: Boolean = true, iconsOnly: Boolean = false, onPick: (Ringer) -> Unit) {
     val items: @Composable () -> Unit = {
         listOf(Ringer.SOUND to "Sonido", Ringer.VIBRATE to "Vibración", Ringer.SILENT to "Silencio").forEach { (r, label) ->
             val on = r == current
@@ -346,13 +354,119 @@ private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color
             ) {
                 val c = if (on) (if (accent.luminanceish() > 0.6f) Color.Black else Color.White) else ink
                 RingerGlyph(r, c, Modifier.size(18.dp))
-                Text(label, color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                if (!iconsOnly) Text(label, color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
     val m = Modifier.clip(RoundedCornerShape(20.dp)).background(bg).padding(6.dp)
     if (vertical) Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) { items() }
     else Row(m, horizontalArrangement = Arrangement.spacedBy(2.dp)) { items() }
+}
+
+/**
+ * Lo que sale al mantener pulsada la barra: el modo (Sonido, Vibración, Silencio) y una barrita por cada volumen.
+ * De lado van en vertical, en fila y del mismo alto que la barra; arriba o abajo, en horizontal y en columna.
+ */
+@Composable
+private fun VolumePanel(
+    st: VolumeHudState, vertical: Boolean, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean,
+    onRinger: (Ringer) -> Unit, onStream: (StreamDef, Int) -> Unit,
+) {
+    val card = Modifier.clip(RoundedCornerShape(24.dp)).background(bg).padding(12.dp)
+    if (vertical) {
+        Column(card, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            RingerMenu(st.ringer, vertical = false, bg = ink.copy(alpha = 0.08f), ink = ink, accent = accent, enabled = enabled, iconsOnly = true, onPick = onRinger)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                st.streams.forEach { lv ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("${lv.percent}", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        MiniSlider(lv, true, ink, accent, enabled, Modifier.width(34.dp).height((s.volumeLengthDp - 110).coerceAtLeast(110).dp), onStream)
+                        StreamGlyph(lv.def.icon, ink, Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    } else {
+        Column(card.width(s.volumeLengthDp.coerceAtLeast(300).dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                RingerMenu(st.ringer, vertical = false, bg = ink.copy(alpha = 0.08f), ink = ink, accent = accent, enabled = enabled, onPick = onRinger)
+            }
+            st.streams.forEach { lv ->
+                Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StreamGlyph(lv.def.icon, ink, Modifier.size(18.dp))
+                    Text(lv.def.label, Modifier.width(96.dp), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    MiniSlider(lv, false, ink, accent, enabled, Modifier.weight(1f).height(10.dp), onStream)
+                    Text("${lv.percent}", Modifier.width(26.dp), color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** Barrita de un volumen: tocar pone el volumen donde tocas y arrastrar lo mueve. */
+@Composable
+private fun MiniSlider(lv: StreamLevel, vertical: Boolean, ink: Color, accent: Color, enabled: Boolean, modifier: Modifier, onStream: (StreamDef, Int) -> Unit) {
+    val level by animateFloatAsState(lv.percent / 100f, spring(0.8f, Spring.StiffnessMediumLow), label = "stream")
+    val latest by rememberUpdatedState(onStream)
+    val def = lv.def
+    val at = { p: Offset, w: Int, h: Int -> VolumeLogic.percentAt(p.x, p.y, w.toFloat(), h.toFloat(), vertical) }
+    Box(
+        modifier
+            .clip(CircleShape)
+            .background(ink.copy(alpha = 0.14f))
+            .pointerInput(enabled, vertical) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { p -> latest(def, at(p, size.width, size.height)) }
+            }
+            .pointerInput(enabled, vertical) {
+                if (!enabled) return@pointerInput
+                detectDragGestures { change, _ -> change.consume(); latest(def, at(change.position, size.width, size.height)) }
+            },
+    ) {
+        if (vertical) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).clip(CircleShape).background(accent))
+        else Box(Modifier.fillMaxHeight().fillMaxWidth(level).clip(CircleShape).background(accent))
+    }
+}
+
+@Composable
+private fun StreamGlyph(icon: StreamIcon, color: Color, modifier: Modifier) = Canvas(modifier) {
+    val w = size.width; val h = size.height; val sw = w * 0.1f
+    when (icon) {
+        StreamIcon.RING -> bell(color, crossed = false)
+        StreamIcon.CALL -> {
+            val p = Path().apply {
+                moveTo(w * 0.22f, h * 0.12f); lineTo(w * 0.38f, h * 0.12f); lineTo(w * 0.46f, h * 0.32f); lineTo(w * 0.36f, h * 0.42f)
+                cubicTo(w * 0.44f, h * 0.56f, w * 0.5f, h * 0.62f, w * 0.6f, h * 0.66f)
+                lineTo(w * 0.7f, h * 0.56f); lineTo(w * 0.9f, h * 0.64f); lineTo(w * 0.9f, h * 0.8f)
+                cubicTo(w * 0.9f, h * 0.86f, w * 0.86f, h * 0.9f, w * 0.8f, h * 0.9f)
+                cubicTo(w * 0.42f, h * 0.88f, w * 0.12f, h * 0.58f, w * 0.1f, h * 0.22f)
+                cubicTo(w * 0.1f, h * 0.16f, w * 0.15f, h * 0.12f, w * 0.22f, h * 0.12f); close()
+            }
+            drawPath(p, color)
+        }
+        StreamIcon.NOTIFICATION -> {
+            drawRoundRect(color, Offset(w * 0.14f, h * 0.2f), Size(w * 0.62f, h * 0.66f), androidx.compose.ui.geometry.CornerRadius(w * 0.14f), style = Stroke(sw))
+            drawCircle(color, w * 0.15f, Offset(w * 0.76f, h * 0.22f))
+        }
+        StreamIcon.ALARM -> {
+            drawCircle(color, w * 0.34f, Offset(w * 0.5f, h * 0.55f), style = Stroke(sw))
+            drawLine(color, Offset(w * 0.5f, h * 0.55f), Offset(w * 0.5f, h * 0.36f), sw, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.5f, h * 0.55f), Offset(w * 0.64f, h * 0.64f), sw, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.12f, h * 0.2f), Offset(w * 0.28f, h * 0.08f), sw, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.88f, h * 0.2f), Offset(w * 0.72f, h * 0.08f), sw, StrokeCap.Round)
+        }
+        StreamIcon.ASSISTANT -> {
+            val c = Offset(w * 0.5f, h * 0.5f)
+            val p = Path().apply {
+                moveTo(c.x, h * 0.06f)
+                quadraticTo(c.x + w * 0.06f, c.y - h * 0.06f, w * 0.94f, c.y)
+                quadraticTo(c.x + w * 0.06f, c.y + h * 0.06f, c.x, h * 0.94f)
+                quadraticTo(c.x - w * 0.06f, c.y + h * 0.06f, w * 0.06f, c.y)
+                quadraticTo(c.x - w * 0.06f, c.y - h * 0.06f, c.x, h * 0.06f); close()
+            }
+            drawPath(p, color)
+        }
+    }
 }
 
 private fun Color.luminanceish() = 0.3f * red + 0.59f * green + 0.11f * blue

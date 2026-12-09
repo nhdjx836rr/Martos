@@ -134,6 +134,22 @@ class VolumeController(
             AudioManager.RINGER_MODE_VIBRATE -> Ringer.VIBRATE
             else -> Ringer.SOUND
         }
+        state.streams = VolumeLogic.STREAMS.mapNotNull { d ->
+            runCatching {
+                val max = audio.getStreamMaxVolume(d.stream)
+                val min = audio.getStreamMinVolume(d.stream)
+                if (max <= min) null else StreamLevel(d, VolumeLogic.percent(audio.getStreamVolume(d.stream) - min, max - min))
+            }.getOrNull()
+        }
+    }
+
+    /** Otro volumen desde el panel. Si Android no deja (tono en silencio sin permiso), se queda como estaba. */
+    private fun setStream(d: StreamDef, p: Int) {
+        runCatching {
+            val idx = VolumeLogic.index(p, audio.getStreamMinVolume(d.stream), audio.getStreamMaxVolume(d.stream))
+            audio.setStreamVolume(d.stream, idx, 0)
+        }
+        refresh()
     }
 
     private fun show() {
@@ -201,7 +217,8 @@ class VolumeController(
             return
         }
         refresh()
-        state.menuOpen = false
+        // El panel sigue abierto: así puedes tocar también los otros volúmenes.
+        scheduleHide()
     }
 
     private fun ensureView() {
@@ -211,7 +228,7 @@ class VolumeController(
             (owner as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
             (owner as? ViewModelStoreOwner)?.let { setViewTreeViewModelStoreOwner(it) }
             setContent {
-                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide, onDismiss = ::hide, onContentSize = ::onContentSize)
+                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide, onDismiss = ::hide, onContentSize = ::onContentSize, onStream = ::setStream)
             }
 
         }

@@ -100,7 +100,13 @@ fun VolumeSettingsScreen(
 
 @Composable
 private fun VolumePreview(settings: IslandSettings) {
-    val state = remember { VolumeHudState().apply { visible = true; percent = 60 } }
+    val state = remember {
+        VolumeHudState().apply {
+            visible = true; percent = 60
+            // Muestra del panel de mantener pulsado (en el móvil salen los volúmenes de verdad).
+            streams = com.martos.volume.VolumeLogic.STREAMS.zip(listOf(70, 50, 40, 80, 60)) { d, p -> com.martos.volume.StreamLevel(d, p) }
+        }
+    }
     Box(
         Modifier.fillMaxWidth().height(400.dp).clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF2B3550), Color(0xFF3A2238)))),
@@ -111,9 +117,10 @@ private fun VolumePreview(settings: IslandSettings) {
             VolumeHud(
                 state = state, settings = settings,
                 onPercent = { state.percent = it },
-                onRinger = { state.ringer = it; state.menuOpen = false },
+                onRinger = { state.ringer = it },
                 onTouch = {},
                 onDismiss = { state.menuOpen = false },
+                onStream = { d, p -> state.streams = state.streams.map { if (it.def == d) it.copy(percent = p) else it } },
             )
         }
         Text(
