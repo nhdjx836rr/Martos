@@ -5,3 +5,8 @@ local.properties
 *.iml
 .idea/
 .kotlin/
+
+# Firmas: nunca en el repositorio
+*.p12
+*.jks
+*.keystore

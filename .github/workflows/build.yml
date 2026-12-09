@@ -17,7 +17,18 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # La firma privada vive solo en los secretos del repositorio; se monta aquí y se borra al acabar.
+      - name: Firma privada
+        env:
+          MARTOS_KEYSTORE_B64: ${{ secrets.MARTOS_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$MARTOS_KEYSTORE_B64" ]; then
+            echo "$MARTOS_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/martos.p12"
+            echo "MARTOS_KEYSTORE_FILE=$RUNNER_TEMP/martos.p12" >> "$GITHUB_ENV"
+          fi
       - name: Tests y APK
+        env:
+          MARTOS_KEY_PASSWORD: ${{ secrets.MARTOS_KEY_PASSWORD }}
         run: ./gradlew testDebugUnitTest assembleDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
@@ -30,8 +41,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Sin la firma privada no se publica nada: una APK con otra firma no se instalaría encima.
+          if [ -z "${MARTOS_KEYSTORE_FILE:-}" ]; then echo "::error::Falta la firma privada (secretos MARTOS_KEYSTORE_B64 y MARTOS_KEY_PASSWORD)"; exit 1; fi
           cp app/build/outputs/apk/debug/app-debug.apk Martos.apk
           NOTES="Última compilación: rama ${GITHUB_REF_NAME}, versión 0.1.${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})."
           gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Martos (última versión)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           gh release upload ultima Martos.apk --clobber
           gh release edit ultima --notes "$NOTES"
+      - name: Borrar la firma
+        if: always()
+        run: rm -f "$RUNNER_TEMP/martos.p12"

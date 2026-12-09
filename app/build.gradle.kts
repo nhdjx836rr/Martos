@@ -17,18 +17,24 @@ android {
         versionCode = run
         versionName = "0.1.$run ($sha)"
     }
-    // Clave de depuración fija (pública a propósito: solo firma APKs de prueba). Sin ella, cada
-    // compilación de GitHub saldría firmada distinto y no se podría actualizar encima.
+    // Firma privada de Martos: solo existe en los secretos de GitHub (MARTOS_KEYSTORE_B64 y MARTOS_KEY_PASSWORD),
+    // nunca en el código. Así nadie más puede sacar un "Martos" que se instale encima del tuyo.
+    // Sin ella (compilando en local) se usa la clave de depuración propia del ordenador.
+    val keystore = System.getenv("MARTOS_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("martos-debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (keystore != null) create("martos") {
+            storeFile = keystore
+            storePassword = System.getenv("MARTOS_KEY_PASSWORD")
+            keyAlias = "martos"
+            keyPassword = System.getenv("MARTOS_KEY_PASSWORD")
         }
     }
     buildTypes {
         release { isMinifyEnabled = false }
+        if (keystore != null) {
+            getByName("debug") { signingConfig = signingConfigs.getByName("martos") }
+            getByName("release") { signingConfig = signingConfigs.getByName("martos") }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
