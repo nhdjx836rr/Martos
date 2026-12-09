@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Logo de Martos: una M gruesa y redondeada, blanca sobre negro. -->
+<!-- Logo de Martos: una M geométrica y gruesa, de esquinas suaves, blanca sobre negro. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path
-        android:pathData="M36,70V40l18,18 18,-18v30"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="11"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    <group android:translateY="-1">
+        <path android:fillColor="#FFFFFF" android:pathData="M31,75V35.5a2.5,2.5 0,0 1,4.3,-1.8L54,54.5l18.7,-20.8a2.5,2.5 0,0 1,4.3,1.8V75a2,2 0,0 1,-2,2h-8a2,2 0,0 1,-2,-2V56.2l-9.3,10.6a2.3,2.3 0,0 1,-3.4,0L43,56.2V75a2,2 0,0 1,-2,2h-8a2,2 0,0 1,-2,-2z" />
+    </group>
 </vector>
