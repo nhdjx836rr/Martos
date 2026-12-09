@@ -160,7 +160,7 @@ class IslandAccessibilityService : AccessibilityService() {
      */
     private fun applyVisibility() {
         val v = view ?: return
-        val reason = IslandVisibility.hiddenReason(settings)
+        val reason = IslandVisibility.hiddenReason(settings, landscape = isLandscape())
         val hidden = reason != null
         v.visibility = if (hidden) View.GONE else View.VISIBLE
         IslandDiagnostics.update {
@@ -175,9 +175,16 @@ class IslandAccessibilityService : AccessibilityService() {
         if (old != touchParams.flags) runCatching { wm?.updateViewLayout(t, touchParams) }
     }
 
+    /** Más ancho que alto = horizontal. Se mira la pantalla real, no la configuración, que a veces llega tarde. */
+    private fun isLandscape(): Boolean {
+        val b = wm?.currentWindowMetrics?.bounds ?: return resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return b.width() > b.height()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         updatePosition()
+        applyVisibility()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
