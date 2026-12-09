@@ -246,13 +246,13 @@ fun IslandHost(
                         val (cw, ch) = IslandGeometry.size(m, a, settings, screenW)
                         Box(Modifier.requiredSize(cw.dp, ch.dp)) {
                         if (m == Mode.EXPANDED) {
-                            ExpandedContent(a, now, topPad = (h + 4).dp) { run ->
+                            ExpandedContent(a, now, topPad = (h + 4).dp, showPercent = settings.showPercent) { run ->
                                 run()
                                 ui.onInteraction()
                                 if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             }
                         } else {
-                            CompactContent(a, h, now, IslandGeometry.compactSideDp(settings))
+                            CompactContent(a, h, now, IslandGeometry.compactSideDp(settings), settings.showPercent)
                         }
                         }
                     }

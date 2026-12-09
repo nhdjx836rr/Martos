@@ -26,18 +26,42 @@ class VolumeLogicTest {
         assertEquals(VolumeStyle.PILL, s.volumeStyle)
     }
 
-    @Test fun window_for_side_styles_has_room_for_the_bar_and_the_menu() {
+    @Test fun window_for_side_styles_has_room_for_the_bar_the_menu_and_the_bounce() {
         val s = IslandSettings(volumeStyle = VolumeStyle.PILL, volumeLengthDp = 200)
-        assertEquals(VolumeWindow(widthDp = 190, heightDp = 340, place = VolumeWindow.Place.SIDE), VolumeLogic.window(s))
+        assertEquals(VolumeWindow(widthDp = 330, heightDp = 360, place = VolumeWindow.Place.SIDE), VolumeLogic.window(s))
     }
 
-    @Test fun window_for_bottom_style_sits_at_the_bottom_with_menu_above() {
+    @Test fun window_for_bottom_style_takes_the_whole_width() {
         val s = IslandSettings(volumeStyle = VolumeStyle.BOTTOM, volumeLengthDp = 200)
-        assertEquals(VolumeWindow(widthDp = 290, heightDp = 150, place = VolumeWindow.Place.BOTTOM), VolumeLogic.window(s))
+        assertEquals(VolumeWindow(widthDp = VolumeWindow.FULL, heightDp = 200, place = VolumeWindow.Place.BOTTOM), VolumeLogic.window(s))
     }
 
-    @Test fun window_for_island_style_sits_on_the_camera_with_menu_below() {
+    @Test fun window_for_island_style_takes_the_whole_width_at_the_top() {
         val s = IslandSettings(volumeStyle = VolumeStyle.ISLAND, volumeLengthDp = 200)
-        assertEquals(VolumeWindow(widthDp = 250, heightDp = 160, place = VolumeWindow.Place.TOP), VolumeLogic.window(s))
+        assertEquals(VolumeWindow(widthDp = VolumeWindow.FULL, heightDp = 240, place = VolumeWindow.Place.TOP), VolumeLogic.window(s))
+    }
+
+    @Test fun up_presses_reach_the_top_in_the_chosen_number_of_presses() {
+        var i = 0
+        repeat(10) { i = VolumeLogic.nextIndex(i, max = 25, dir = 1, presses = 10) }
+        assertEquals(25, i)
+        assertEquals(3, VolumeLogic.nextIndex(0, max = 25, dir = 1, presses = 10))
+    }
+
+    @Test fun down_presses_reach_zero_in_the_chosen_number_of_presses() {
+        var i = 25
+        repeat(10) { i = VolumeLogic.nextIndex(i, max = 25, dir = -1, presses = 10) }
+        assertEquals(0, i)
+    }
+
+    @Test fun every_press_moves_at_least_one_step_and_stays_in_range() {
+        assertEquals(8, VolumeLogic.nextIndex(7, max = 25, dir = 1, presses = 25))
+        assertEquals(25, VolumeLogic.nextIndex(25, max = 25, dir = 1, presses = 10))
+        assertEquals(0, VolumeLogic.nextIndex(0, max = 25, dir = -1, presses = 10))
+        assertEquals(6, VolumeLogic.nextIndex(7, max = 25, dir = -1, presses = 40))
+    }
+
+    @Test fun default_is_fifteen_presses_from_silence_to_full() {
+        assertEquals(15, IslandSettings().volumePresses)
     }
 }

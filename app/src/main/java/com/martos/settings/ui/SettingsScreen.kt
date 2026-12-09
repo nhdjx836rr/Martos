@@ -89,6 +89,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            SwitchRow("Mostrar porcentajes (isla y volumen)", settings.showPercent) { v -> onChange { it.copy(showPercent = v) } }
             SwitchRow("Siempre visible (apagado: se esconde en la cámara si no hay nada)", settings.alwaysVisible) { v -> onChange { it.copy(alwaysVisible = v) } }
             SwitchRow("Colores de tu fondo (Material You)", settings.useMaterialYou) { v -> onChange { it.copy(useMaterialYou = v) } }
             SliderRowF("Opacidad", settings.alpha, 0.2f..1f) { v -> onChange { it.copy(alpha = v) } }
@@ -155,7 +156,7 @@ fun SettingsScreen(
                 SliderRow("Grosor", settings.volumeThicknessDp, 4f..16f) { v -> onChange { it.copy(volumeThicknessDp = v) } }
                 SliderRow("Largo", settings.volumeLengthDp, 140f..300f) { v -> onChange { it.copy(volumeLengthDp = v) } }
                 SwitchRow("A la izquierda", settings.volumeLeft) { v -> onChange { it.copy(volumeLeft = v) } }
-                SwitchRow("Mostrar porcentaje", settings.volumeShowPercent) { v -> onChange { it.copy(volumeShowPercent = v) } }
+                SliderRow("Pulsaciones de silencio a tope", settings.volumePresses, 5f..25f) { v -> onChange { it.copy(volumePresses = v) } }
                 SwitchRow("Mostrar icono", settings.volumeShowIcon) { v -> onChange { it.copy(volumeShowIcon = v) } }
                 SliderRow("Esconder tras", (settings.volumeHideMs / 1000).toInt(), 1f..6f, suffix = " s") { v -> onChange { it.copy(volumeHideMs = v * 1000L) } }
                 Text("Pulsa un botón de volumen para verla. En llamada se usa la del sistema.", style = MaterialTheme.typography.bodySmall)

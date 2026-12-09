@@ -65,22 +65,22 @@ fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
  * [onAction] envuelve cada botón: ejecuta la acción, reinicia el auto-contraer y vibra.
  */
 @Composable
-fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, onAction: (() -> Unit) -> Unit) {
+fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boolean = true, onAction: (() -> Unit) -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = topPad, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (a) {
             is IslandActivity.Media -> MediaExpanded(a, now, onAction)
-            is IslandActivity.Charging -> ChargingExpanded(a)
+            is IslandActivity.Charging -> ChargingExpanded(a, showPercent)
             is IslandActivity.Timer -> TimerExpanded(a, now, onAction)
             is IslandActivity.Call -> CallExpanded(a, now, onAction)
             is IslandActivity.Alarm -> RowWithActions(IslandIcons.Alarm, a.kind.tint(), "Alarma", a.label, a.actions, onAction)
             is IslandActivity.Navigation -> NavigationExpanded(a)
-            is IslandActivity.Download -> DownloadExpanded(a)
+            is IslandActivity.Download -> DownloadExpanded(a, showPercent)
             is IslandActivity.Recording -> RecordingExpanded(a, now)
             is IslandActivity.Notification -> NotificationExpanded(a, onAction)
-            is IslandActivity.SystemState -> if (a.type == SystemType.FLASHLIGHT && a.onLevel != null) TorchExpanded(a, onAction) else RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Sistema", a.label, a.actions, onAction)
+            is IslandActivity.SystemState -> if (a.type == SystemType.FLASHLIGHT && a.onLevel != null) TorchExpanded(a, showPercent, onAction) else RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Sistema", a.label, a.actions, onAction)
         }
     }
 }
@@ -110,7 +110,7 @@ private fun MediaExpanded(a: IslandActivity.Media, now: Long, onAction: (() -> U
 }
 
 @Composable
-private fun ChargingExpanded(a: IslandActivity.Charging) {
+private fun ChargingExpanded(a: IslandActivity.Charging, showPercent: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         val color = if (a.event == ChargeEvent.LOW) Color(0xFFFF5A5F) else a.kind.tint()
         Box(contentAlignment = Alignment.Center) {
@@ -118,7 +118,7 @@ private fun ChargingExpanded(a: IslandActivity.Charging) {
             Icon(IslandIcons.Bolt, null, tint = color, modifier = Modifier.size(20.dp))
         }
         Column {
-            Text("${a.percent}%", style = Big)
+            Text(if (showPercent) "${a.percent}%" else if (a.charging) "Cargando" else "Batería", style = Big)
             val sub = when {
                 a.event == ChargeEvent.LOW -> "Batería baja"
                 a.event == ChargeEvent.UNPLUGGED || !a.charging -> "Desconectado"
@@ -184,14 +184,14 @@ private fun NavigationExpanded(a: IslandActivity.Navigation) {
 }
 
 @Composable
-private fun DownloadExpanded(a: IslandActivity.Download) {
+private fun DownloadExpanded(a: IslandActivity.Download, showPercent: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Icon(IslandIcons.Download, null, tint = a.kind.tint(), modifier = Modifier.size(26.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(a.title, style = Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             ProgressBar(a.progress ?: 0f, a.kind.tint(), Modifier.fillMaxWidth())
         }
-        Text(a.progress?.let { "${(it * 100).toInt()}%" } ?: "…", style = Title)
+        Text(if (showPercent) a.progress?.let { "${(it * 100).toInt()}%" } ?: "…" else "", style = Title)
     }
 }
 
@@ -221,9 +221,9 @@ private fun NotificationExpanded(a: IslandActivity.Notification, onAction: (() -
 
 /** Linterna: brillo con una barra que se arrastra, y botón para apagarla. */
 @Composable
-private fun TorchExpanded(a: IslandActivity.SystemState, onAction: (() -> Unit) -> Unit) {
+private fun TorchExpanded(a: IslandActivity.SystemState, showPercent: Boolean, onAction: (() -> Unit) -> Unit) {
     var value by remember(a.key) { mutableFloatStateOf(a.level ?: 1f) }
-    RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Linterna", "Brillo ${(value * 100).toInt()}%", a.actions, onAction)
+    RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Linterna", if (showPercent) "Brillo ${(value * 100).toInt()}%" else "Brillo", a.actions, onAction)
     androidx.compose.material3.Slider(
         value = value,
         onValueChange = { v -> value = v; a.onLevel?.invoke(v) },

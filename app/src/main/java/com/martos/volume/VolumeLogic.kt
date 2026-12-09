@@ -7,6 +7,7 @@ import com.martos.settings.VolumeStyle
 /** Dónde va la ventana de la barra de volumen y cuánto mide (cabe la barra y el menú de modos). */
 data class VolumeWindow(val widthDp: Int, val heightDp: Int, val place: Place) {
     enum class Place { SIDE, BOTTOM, TOP }
+    companion object { const val FULL = -1 }
 }
 
 object VolumeLogic {
@@ -19,9 +20,23 @@ object VolumeLogic {
 
     fun percent(level: Int, max: Int): Int = if (max <= 0) 0 else (level * 100 + max / 2) / max
 
+    /** Ventanas con margen de sobra: ni la barra, ni el menú, ni el rebote se recortan. */
     fun window(s: IslandSettings): VolumeWindow = when (s.volumeStyle) {
-        VolumeStyle.ISLAND -> VolumeWindow(s.volumeLengthDp + 50, 160, VolumeWindow.Place.TOP)
-        VolumeStyle.BOTTOM -> VolumeWindow(s.volumeLengthDp + 90, 150, VolumeWindow.Place.BOTTOM)
-        else -> VolumeWindow(190, s.volumeLengthDp + 140, VolumeWindow.Place.SIDE)
+        VolumeStyle.ISLAND -> VolumeWindow(VolumeWindow.FULL, 240, VolumeWindow.Place.TOP)
+        VolumeStyle.BOTTOM -> VolumeWindow(VolumeWindow.FULL, 200, VolumeWindow.Place.BOTTOM)
+        else -> VolumeWindow(330, s.volumeLengthDp + 160, VolumeWindow.Place.SIDE)
+    }
+
+    /**
+     * Siguiente nivel del volumen (0..max) tras una pulsación, para que de silencio a tope
+     * haga falta [presses] pulsaciones. Cada pulsación mueve al menos un paso.
+     */
+    fun nextIndex(current: Int, max: Int, dir: Int, presses: Int): Int {
+        if (max <= 0 || presses <= 0) return current
+        val k = Math.round(current.toFloat() * presses / max) + dir
+        var next = Math.round(k.toFloat() * max / presses)
+        if (dir > 0 && next <= current) next = current + 1
+        if (dir < 0 && next >= current) next = current - 1
+        return next.coerceIn(0, max)
     }
 }

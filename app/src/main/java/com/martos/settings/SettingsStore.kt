@@ -63,6 +63,7 @@ class SettingsStore(context: Context) {
         val volPct = booleanPreferencesKey("vol_pct")
         val volIcon = booleanPreferencesKey("vol_icon")
         val volHide = longPreferencesKey("vol_hide")
+        val volPresses = intPreferencesKey("vol_presses")
     }
 
     private fun Preferences.toSettings(): IslandSettings {
@@ -94,9 +95,10 @@ class SettingsStore(context: Context) {
             volumeThicknessDp = this[K.volThick] ?: d.volumeThicknessDp,
             volumeLengthDp = this[K.volLen] ?: d.volumeLengthDp,
             volumeLeft = this[K.volLeft] ?: d.volumeLeft,
-            volumeShowPercent = this[K.volPct] ?: d.volumeShowPercent,
+            showPercent = this[K.volPct] ?: d.showPercent,
             volumeShowIcon = this[K.volIcon] ?: d.volumeShowIcon,
             volumeHideMs = this[K.volHide] ?: d.volumeHideMs,
+            volumePresses = this[K.volPresses] ?: d.volumePresses,
         )
     }
 
@@ -110,6 +112,7 @@ class SettingsStore(context: Context) {
         this[K.haptics] = s.haptics; this[K.hideFs] = s.hideInFullscreen; this[K.enabled] = s.enabled; this[K.alwaysVisible] = s.alwaysVisible
         this[K.volOn] = s.volumeEnabled; this[K.volStyle] = s.volumeStyle.name; this[K.volColor] = s.volumeColorArgb
         this[K.volDark] = s.volumeDarkBg; this[K.volThick] = s.volumeThicknessDp; this[K.volLen] = s.volumeLengthDp
-        this[K.volLeft] = s.volumeLeft; this[K.volPct] = s.volumeShowPercent; this[K.volIcon] = s.volumeShowIcon; this[K.volHide] = s.volumeHideMs
+        this[K.volLeft] = s.volumeLeft; this[K.volPct] = s.showPercent; this[K.volIcon] = s.volumeShowIcon; this[K.volHide] = s.volumeHideMs
+        this[K.volPresses] = s.volumePresses
     }
 }

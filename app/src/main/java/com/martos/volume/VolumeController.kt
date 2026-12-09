@@ -41,6 +41,7 @@ class VolumeController(
     private var settings by mutableStateOf(IslandSettings())
     private var view: ComposeView? = null
     private var hideJob: Job? = null
+    private var repeatJob: Job? = null
 
     private val params = WindowManager.LayoutParams(
         0, 0,
@@ -58,31 +59,45 @@ class VolumeController(
         settings = s
         val d = context.resources.displayMetrics.density
         val w = VolumeLogic.window(s)
-        params.width = (w.widthDp * d).toInt()
+        params.width = if (w.widthDp == VolumeWindow.FULL) WindowManager.LayoutParams.MATCH_PARENT else (w.widthDp * d).toInt()
         params.height = (w.heightDp * d).toInt()
         params.x = 0
         when (w.place) {
             VolumeWindow.Place.SIDE -> { params.gravity = Gravity.CENTER_VERTICAL or (if (s.volumeLeft) Gravity.START else Gravity.END); params.y = 0 }
             VolumeWindow.Place.BOTTOM -> { params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; params.y = 0 }
-            VolumeWindow.Place.TOP -> { params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; params.y = (topCenterYPx - 19 * d).toInt() }
+            VolumeWindow.Place.TOP -> { params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; params.y = (topCenterYPx - 20 * d).toInt() }
         }
         view?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
         if (!s.volumeEnabled) hide()
     }
 
-    /** true si la tecla es nuestra (y no la verá el sistema). */
+    /** true si la tecla es nuestra (y no la verá el sistema). Mantener pulsado sigue subiendo o bajando. */
     fun onKey(event: KeyEvent): Boolean {
         val dir = VolumeLogic.direction(event.keyCode, settings.volumeEnabled) ?: return false
         // En llamada manda el sistema: así el volumen de la llamada sigue funcionando como siempre.
         if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return false
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            val ok = runCatching {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (dir > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
-            }.isSuccess
-            if (!ok) return false
-            show()
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                if (!step(dir)) return false
+                repeatJob?.cancel()
+                repeatJob = scope.launch {
+                    delay(380)
+                    while (step(dir)) delay(70)
+                }
+            }
+            KeyEvent.ACTION_UP -> { repeatJob?.cancel(); repeatJob = null }
         }
         return true
+    }
+
+    /** Un paso de volumen. false si ya no se puede mover (tope o error). */
+    private fun step(dir: Int): Boolean {
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val cur = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val next = VolumeLogic.nextIndex(cur, max, dir, settings.volumePresses)
+        val ok = runCatching { if (next != cur) audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0) }.isSuccess
+        show()
+        return ok && next != cur
     }
 
     private fun refresh() {
@@ -113,6 +128,7 @@ class VolumeController(
 
     private fun hide() {
         hideJob?.cancel()
+        repeatJob?.cancel()
         state.visible = false
         state.menuOpen = false
         setTouchable(false)

@@ -41,9 +41,12 @@ data class IslandSettings(
     val volumeThicknessDp: Int = 10,
     val volumeLengthDp: Int = 200,
     val volumeLeft: Boolean = false,
-    val volumeShowPercent: Boolean = true,
+    /** Números de porcentaje en la isla y en la barra de volumen. */
+    val showPercent: Boolean = true,
     val volumeShowIcon: Boolean = true,
     val volumeHideMs: Long = 2000,
+    /** Pulsaciones para ir de silencio a tope. */
+    val volumePresses: Int = 15,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),
@@ -57,6 +60,7 @@ data class IslandSettings(
         volumeThicknessDp = volumeThicknessDp.coerceIn(4, 16),
         volumeLengthDp = volumeLengthDp.coerceIn(140, 300),
         volumeHideMs = volumeHideMs.coerceIn(1000, 6000),
+        volumePresses = volumePresses.coerceIn(5, 25),
     )
 
     /** Ancho de la isla compacta: nunca sale de la zona segura entre la hora y los iconos. */

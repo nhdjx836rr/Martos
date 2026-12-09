@@ -47,7 +47,7 @@ private val Tabular = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontW
 
 /** Isla compacta: icono o carátula a la izquierda, dato clave a la derecha. La cámara queda en medio. */
 @Composable
-fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int) {
+fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int, showPercent: Boolean = true) {
     // Izquierda | hueco de la cámara | derecha: nada queda tapado por la cámara.
     Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         val tint = a.kind.tint()
@@ -63,7 +63,7 @@ fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int) {
             when (a) {
                 is IslandActivity.Media -> Equalizer(playing = a.isPlaying, color = tint, barHeight = 15.dp)
                 else -> Text(
-                    compactText(a, now), style = Tabular.copy(color = tint), fontSize = 12.sp, maxLines = 1,
+                    compactText(a, now, showPercent), style = Tabular.copy(color = tint), fontSize = 12.sp, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false,
                 )
             }
@@ -74,20 +74,16 @@ fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int) {
 fun leadingIcon(a: IslandActivity) =
     if (a is IslandActivity.SystemState) IslandIcons.forSystem(a.type) else IslandIcons.forKind(a.kind)
 
-fun compactText(a: IslandActivity, now: Long): String = when (a) {
-    is IslandActivity.Charging -> when (a.event) {
-        ChargeEvent.UNPLUGGED -> "${a.percent}%"
-        ChargeEvent.LOW -> "${a.percent}%"
-        else -> "${a.percent}%"
-    }
+fun compactText(a: IslandActivity, now: Long, showPercent: Boolean = true): String = when (a) {
+    is IslandActivity.Charging -> if (showPercent) "${a.percent}%" else ""
+    is IslandActivity.Download -> if (showPercent) a.progress?.let { "${(it * 100).toInt()}%" } ?: "…" else ""
+    is IslandActivity.SystemState -> if (a.level != null) (if (showPercent) "${(a.level * 100).toInt()}%" else "") else a.label
     is IslandActivity.Timer -> IslandFormat.clock(IslandFormat.timerMillis(a, now), tenths = false)
     is IslandActivity.Call -> a.ongoingSince?.let { IslandFormat.clock(now - it, tenths = false) } ?: "Llamada"
     is IslandActivity.Alarm -> "Alarma"
     is IslandActivity.Navigation -> a.distance ?: "Ruta"
-    is IslandActivity.Download -> a.progress?.let { "${(it * 100).toInt()}%" } ?: "…"
     is IslandActivity.Recording -> IslandFormat.clock(now - a.since, tenths = false)
     is IslandActivity.Notification -> a.title
-    is IslandActivity.SystemState -> a.level?.let { "${(it * 100).toInt()}%" } ?: a.label
     is IslandActivity.Media -> a.title
 }
 

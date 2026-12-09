@@ -36,7 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -76,7 +82,8 @@ fun VolumeHud(
     val s = settings
     val place = VolumeLogic.window(s).place
     val fg = Color(s.volumeColorArgb)
-    val bg = if (s.volumeDarkBg) Color(0xF0141418) else Color(0xF2F4F4F6)
+    // Fondo opaco del todo: negro (o blanco si se elige fondo claro).
+    val bg = if (s.volumeDarkBg) Color.Black else Color.White
     val ink = if (s.volumeDarkBg) Color.White else Color(0xFF16161A)
     val level by animateFloatAsState(state.percent / 100f, spring(0.8f, Spring.StiffnessMediumLow), label = "vol")
     val latestOnPercent by rememberUpdatedState(onPercent)
@@ -104,10 +111,22 @@ fun VolumeHud(
         VolumeWindow.Place.TOP -> Alignment.TopCenter
     }
     Box(Modifier.fillMaxSize(), contentAlignment = outer) {
-        val appear by animateFloatAsState(if (state.visible) 1f else 0.6f, spring(0.55f, 420f), label = "in")
-        AnimatedVisibility(state.visible, enter = fadeIn(), exit = fadeOut()) {
+        val move = spring<IntOffset>(0.82f, 520f)
+        val (enter, exit) = when (place) {
+            VolumeWindow.Place.SIDE -> {
+                val from = { w: Int -> if (s.volumeLeft) -w else w }
+                (slideInHorizontally(move, from) + fadeIn(tween(160))) to (slideOutHorizontally(tween(220), from) + fadeOut(tween(180)))
+            }
+            VolumeWindow.Place.BOTTOM ->
+                (slideInVertically(move) { it } + fadeIn(tween(160))) to (slideOutVertically(tween(220)) { it } + fadeOut(tween(180)))
+            VolumeWindow.Place.TOP -> {
+                val origin = TransformOrigin(0.5f, 0f)
+                (scaleIn(spring(0.7f, 420f), 0.4f, origin) + fadeIn(tween(140))) to (scaleOut(tween(200), 0.4f, origin) + fadeOut(tween(180)))
+            }
+        }
+        AnimatedVisibility(state.visible, enter = enter, exit = exit) {
             val bar: @Composable () -> Unit = {
-                Box(Modifier.scale(appear).then(gestures)) {
+                Box(gestures) {
                     when (s.volumeStyle) {
                         VolumeStyle.PILL -> Pill(level, state, s, fg, bg, ink)
                         VolumeStyle.LINE -> Line(level, state, s, fg, bg, ink, glow = false)
@@ -149,7 +168,7 @@ private fun Pill(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color,
     val w = (s.volumeThicknessDp * 4).dp.coerceAtLeast(30.dp)
     Box(Modifier.width(w).height(s.volumeLengthDp.dp).clip(RoundedCornerShape(w / 2)).background(bg)) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(fg))
-        if (s.volumeShowPercent) Text("${st.percent}", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (s.showPercent) Text("${st.percent}", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         if (s.volumeShowIcon) Glyph(st, if (level > 0.12f) bg else ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(18.dp))
     }
 }
@@ -159,7 +178,7 @@ private fun Line(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color,
     val t = s.volumeThicknessDp.dp
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Sin porcentaje no se dibuja la burbuja: así no queda un cuadrado vacío.
-        if (s.volumeShowPercent) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 8.dp, vertical = 4.dp)) {
+        if (s.showPercent) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 8.dp, vertical = 4.dp)) {
             Text("${st.percent}", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Canvas(Modifier.width(t + if (glow) 16.dp else 0.dp).height(s.volumeLengthDp.dp)) {
@@ -188,7 +207,7 @@ private fun CardBar(level: Float, st: VolumeHudState, s: IslandSettings, fg: Col
         Box(Modifier.width(s.volumeThicknessDp.dp.coerceAtLeast(6.dp)).height((s.volumeLengthDp - 70).dp).clip(CircleShape).background(ink.copy(alpha = 0.15f))) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).clip(CircleShape).background(fg))
         }
-        if (s.volumeShowPercent) Text("${st.percent}%", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (s.showPercent) Text("${st.percent}%", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -204,7 +223,7 @@ private fun Ring(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color,
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (s.volumeShowIcon) Glyph(st, ink, Modifier.size(18.dp))
-            if (s.volumeShowPercent) Text("${st.percent}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (s.showPercent) Text("${st.percent}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -216,7 +235,7 @@ private fun Segments(level: Float, st: VolumeHudState, s: IslandSettings, fg: Co
         Modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (s.volumeShowPercent) Text("${st.percent}", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (s.showPercent) Text("${st.percent}", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Canvas(Modifier.width((s.volumeThicknessDp * 2 + 8).dp).height((s.volumeLengthDp - 70).dp)) {
             val gap = 3.dp.toPx()
             val h = (size.height - gap * (count - 1)) / count
@@ -234,19 +253,24 @@ private fun Segments(level: Float, st: VolumeHudState, s: IslandSettings, fg: Co
 @Composable
 private fun Horizontal(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
     val island = s.volumeStyle == VolumeStyle.ISLAND
-    Row(
-        Modifier.width(s.volumeLengthDp.dp).height(if (island) 38.dp else 52.dp)
-            .clip(RoundedCornerShape(if (island) 19.dp else 26.dp))
+    // Isla: la píldora sale de la cámara y la barra va debajo, así la cámara no tapa nada.
+    Column(
+        Modifier.width(s.volumeLengthDp.dp)
+            .clip(RoundedCornerShape(if (island) 26.dp else 26.dp))
             .background(if (island) Color.Black else bg)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = if (island) 38.dp else 0.dp, bottom = if (island) 12.dp else 0.dp),
     ) {
-        val c = if (island) Color.White else ink
-        if (s.volumeShowIcon) Glyph(st, c, Modifier.size(18.dp))
-        Box(Modifier.weight(1f).height(s.volumeThicknessDp.dp.coerceAtMost(if (island) 8.dp else 16.dp)).clip(CircleShape).background(c.copy(alpha = 0.18f))) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(level).clip(CircleShape).background(fg))
+        Row(
+            Modifier.fillMaxWidth().height(if (island) 26.dp else 52.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val c = if (island) Color.White else ink
+            if (s.volumeShowIcon) Glyph(st, c, Modifier.size(18.dp))
+            Box(Modifier.weight(1f).height(s.volumeThicknessDp.dp.coerceAtMost(if (island) 8.dp else 16.dp)).clip(CircleShape).background(c.copy(alpha = 0.18f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(level).clip(CircleShape).background(fg))
+            }
+            if (s.showPercent) Text("${st.percent}", color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
-        if (s.volumeShowPercent) Text("${st.percent}", color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
