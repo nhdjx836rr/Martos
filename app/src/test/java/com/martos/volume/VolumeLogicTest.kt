@@ -79,4 +79,11 @@ class VolumeLogicTest {
     @Test fun window_keeps_its_size_while_nothing_is_measured() {
         assertEquals(null, VolumeLogic.fit(contentW = 0, contentH = 0, margin = 20))
     }
+
+    @Test fun tapping_the_bar_puts_the_volume_where_you_tap() {
+        assertEquals(75, VolumeLogic.percentAt(x = 20f, y = 50f, width = 40f, height = 200f, vertical = true))
+        assertEquals(30, VolumeLogic.percentAt(x = 60f, y = 10f, width = 200f, height = 40f, vertical = false))
+        assertEquals(100, VolumeLogic.percentAt(x = 0f, y = -5f, width = 40f, height = 200f, vertical = true))
+        assertEquals(0, VolumeLogic.percentAt(x = 0f, y = 250f, width = 40f, height = 200f, vertical = true))
+    }
 }

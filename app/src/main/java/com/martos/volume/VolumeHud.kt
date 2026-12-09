@@ -106,8 +106,16 @@ fun VolumeHud(
     val vertical = place == VolumeWindow.Place.SIDE
 
     val gestures = Modifier
-        .pointerInput(Unit) {
-            detectTapGestures(onPress = { onTouch() }, onLongPress = { state.menuOpen = true; onTouch() })
+        .pointerInput(vertical) {
+            detectTapGestures(
+                onPress = { onTouch() },
+                onLongPress = { state.menuOpen = true; onTouch() },
+                // Un toque pone el volumen justo donde tocas.
+                onTap = { p ->
+                    latestOnPercent(VolumeLogic.percentAt(p.x, p.y, size.width.toFloat(), size.height.toFloat(), vertical))
+                    onTouch()
+                },
+            )
         }
         .pointerInput(vertical) {
             var acc = 0f

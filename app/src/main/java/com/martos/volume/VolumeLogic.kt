@@ -29,6 +29,12 @@ object VolumeLogic {
     fun fit(contentW: Int, contentH: Int, margin: Int): Pair<Int, Int>? =
         if (contentW <= 0 || contentH <= 0) null else (contentW + 2 * margin) to (contentH + 2 * margin)
 
+    /** Volumen que corresponde a un toque en la barra: arriba (o a la derecha) es 100. */
+    fun percentAt(x: Float, y: Float, width: Float, height: Float, vertical: Boolean): Int {
+        val f = if (vertical) 1f - y / height.coerceAtLeast(1f) else x / width.coerceAtLeast(1f)
+        return Math.round(f.coerceIn(0f, 1f) * 100f)
+    }
+
     fun percent(level: Int, max: Int): Int = if (max <= 0) 0 else (level * 100 + max / 2) / max
 
     /** Ventanas con margen de sobra: ni la barra, ni el menú, ni el rebote se recortan. */
