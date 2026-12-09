@@ -34,6 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +59,11 @@ import kotlinx.coroutines.launch
 
 private enum class SwapPhase { NONE, OUT, IN }
 
+object IslandHostFrame {
+    /** Margen alrededor de la isla para que el brillo y el rebote no se corten. */
+    const val PAD_DP = 20
+}
+
 private val OutEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 private val InEasing = CubicBezierEasing(0.2f, 0.9f, 0.3f, 1f)
 
@@ -74,24 +81,26 @@ fun IslandHost(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    var swapped by remember { mutableStateOf(false) }
+    var chosenKey by remember { mutableStateOf<String?>(null) }
     var phase by remember { mutableStateOf(SwapPhase.NONE) }
     var lastSwapAt by remember { mutableLongStateOf(0L) }
-    if (state.secondary == null && swapped) swapped = false
-    val shown = if (swapped && state.secondary != null) IslandState(state.secondary, state.primary) else state
+    val shown = SwapSelection.shown(state, chosenKey)
 
     LaunchedEffect(shown.primary?.key, shown.primary) {
         ui.onState(shown, fromSwap = System.currentTimeMillis() - lastSwapAt < 800)
     }
     val mode by ui.mode.collectAsState()
-    LaunchedEffect(Unit) { while (true) { delay(250); ui.tick(settings.collapseAfterMs) } }
+    val collapseAfter by rememberUpdatedState(settings.collapseAfterMs)
+    LaunchedEffect(Unit) { while (true) { delay(250); ui.tick(collapseAfter) } }
 
     // Reloj para cronómetros, llamadas, grabación y progreso de música.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val needsTicker = shown.primary?.kind in setOf(Kind.TIMER, Kind.CALL, Kind.RECORDING, Kind.MEDIA)
     // Al cambiar de actividad el reloj se pone al día en el mismo frame, sin esperar al siguiente tic.
     if (shown.primary?.updatedAt?.let { it > now } == true) now = System.currentTimeMillis()
-    LaunchedEffect(needsTicker) { while (needsTicker) { now = System.currentTimeMillis(); delay(100) } }
+    // Décimas solo con el cronómetro abierto; lo demás basta con medio segundo (ahorra batería).
+    val tickMs = if (shown.primary?.kind == Kind.TIMER && mode == Mode.EXPANDED) 100L else 500L
+    LaunchedEffect(needsTicker, tickMs) { while (needsTicker) { now = System.currentTimeMillis(); delay(tickMs) } }
 
     // Geometría (dp)
     val screenW = LocalConfiguration.current.screenWidthDp
@@ -126,7 +135,7 @@ fun IslandHost(
             launch { bubble.animateTo(0f, tween(200, easing = OutEasing)) }
             content.animateTo(0f, tween(200, easing = OutEasing))
             lastSwapAt = System.currentTimeMillis()
-            swapped = !swapped
+            chosenKey = shown.secondary?.key
             phase = SwapPhase.IN
             enterFromRight = true
             launch {
@@ -154,6 +163,14 @@ fun IslandHost(
     val secondary = shown.secondary
     val bubbleSize = h.dp
 
+    // La ventana solo cambia de tamaño al empezar y al terminar cada animación, no en cada frame.
+    val start = remember(targetW, targetH) { w to hh }
+    val settled = w == targetW.dp && hh == targetH.dp
+    val frameW = if (settled) targetW.dp else maxOf(start.first, targetW.dp)
+    val frameH = if (settled) targetH.dp else maxOf(start.second, targetH.dp)
+    val side = if (secondary != null) (bubbleSize + 6.dp) * 2 else 0.dp
+    val pad = IslandHostFrame.PAD_DP.dp
+    Box(Modifier.size(frameW + side + pad * 2, frameH + pad * 2).padding(pad), contentAlignment = Alignment.TopCenter) {
     Row(
         Modifier.graphicsLayer { alpha = hideAlpha },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -187,13 +204,13 @@ fun IslandHost(
                         .then(if (v < 1f) Modifier.blur((4f * (1f - v)).dp) else Modifier),
                 ) {
                     AnimatedContent(
-                        targetState = mode to primary.key,
+                        targetState = mode to primary,
+                        contentKey = { (m, a) -> m to a.key },
                         transitionSpec = {
                             (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(320, delayMillis = 60), initialScale = 0.97f)) togetherWith fadeOut(tween(110))
                         },
                         label = "content",
-                    ) { (m, _) ->
-                        val a: IslandActivity = shown.primary ?: return@AnimatedContent
+                    ) { (m, a) ->
                         if (m == Mode.EXPANDED) {
                             ExpandedContent(a, now, topPad = (h + 4).dp) { run ->
                                 run()
@@ -229,4 +246,5 @@ fun IslandHost(
             }
         }
     }
+}
 }

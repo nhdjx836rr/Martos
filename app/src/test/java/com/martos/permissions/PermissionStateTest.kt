@@ -7,13 +7,13 @@ import org.junit.Test
 
 class PermissionStateTest {
     @Test fun missing_lists_only_missing_in_order() {
-        val s = PermissionState(overlay = false, notificationListener = true, postNotifications = false)
-        assertEquals(listOf("Mostrar sobre otras apps", "Notificaciones"), s.missing)
-        assertEquals(emptyList<String>(), PermissionState(true, true, true).missing)
+        assertEquals(listOf("Accesibilidad", "Acceso a notificaciones"), PermissionState(accessibility = false, notificationListener = false).missing)
+        assertEquals(listOf("Acceso a notificaciones"), PermissionState(accessibility = true, notificationListener = false).missing)
+        assertEquals(emptyList<String>(), PermissionState(true, true).missing)
     }
 
-    @Test fun cannot_run_without_overlay() {
-        assertFalse(PermissionState(overlay = false, notificationListener = true, postNotifications = true).canRunIsland)
-        assertTrue(PermissionState(overlay = true, notificationListener = false, postNotifications = false).canRunIsland)
+    @Test fun cannot_run_without_accessibility() {
+        assertFalse(PermissionState(accessibility = false, notificationListener = true).canRunIsland)
+        assertTrue(PermissionState(accessibility = true, notificationListener = false).canRunIsland)
     }
 }

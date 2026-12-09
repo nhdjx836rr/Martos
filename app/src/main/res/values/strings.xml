@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Martos</string>
+    <string name="a11y_description">Martos usa la accesibilidad solo para dibujar la isla dinámica encima de la barra de estado. No lee ni cambia el contenido de otras apps.</string>
 </resources>

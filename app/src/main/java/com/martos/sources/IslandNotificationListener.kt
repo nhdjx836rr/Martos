@@ -17,18 +17,22 @@ import kotlinx.coroutines.launch
 class IslandNotificationListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val repo get() = IslandRepository.shared
-    private val published = HashMap<String, String>()   // sbn.key -> activity.key
+    private val index = PublishedIndex()
+    private val seen = HashSet<String>()
     @Volatile private var blocked: Set<String> = emptySet()
     private var media: MediaSource? = null
 
     override fun onListenerConnected() {
         scope.launch { SettingsStore(this@IslandNotificationListener).settings.collect { blocked = it.blockedPackages } }
         media = MediaSource(this).also { it.start() }
-        runCatching { activeNotifications }.getOrNull()?.forEach { handle(it) }
+        runCatching { activeNotifications }.getOrNull()?.forEach { handle(it, fromSweep = true) }
     }
 
     override fun onListenerDisconnected() {
         media?.stop(); media = null
+        // Sin acceso ya no sabremos cuándo terminan: no dejamos nada colgado en la isla.
+        index.clear().forEach { repo.remove(it) }
+        seen.clear()
         scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
     }
 
@@ -38,30 +42,51 @@ class IslandNotificationListener : NotificationListenerService() {
         super.onDestroy()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
+    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, fromSweep = false)
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        val key = published.remove(sbn.key) ?: return
-        val current = repo.get(key) ?: return
-        // Los mensajes caducan solos; lo demás se quita al desaparecer su notificación.
-        if (current.kind != Kind.NOTIFICATION) repo.remove(key)
+        seen.remove(sbn.key)
+        index.remove(sbn.key)?.let { removeUnlessMessage(it) }
     }
 
-    private fun handle(sbn: StatusBarNotification) {
+    /** Los mensajes caducan solos; lo demás se quita al desaparecer su (última) notificación. */
+    private fun removeUnlessMessage(activityKey: String) {
+        if (repo.get(activityKey)?.kind != Kind.NOTIFICATION) repo.remove(activityKey)
+    }
+
+    private fun handle(sbn: StatusBarNotification, fromSweep: Boolean) {
         if (sbn.packageName == packageName) return
         val n = sbn.notification ?: return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        val info = sbn.toInfo(n)
+        val known = !seen.add(sbn.key)
+        val info = sbn.toInfo(n, fromSweep = fromSweep, silentUpdate = known && (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0))
         val activity = NotificationClassifier.classify(info, blocked, System.currentTimeMillis())
         if (activity == null) {
-            published.remove(sbn.key)?.let { k -> if (repo.get(k)?.kind != Kind.NOTIFICATION) repo.remove(k) }
+            index.remove(sbn.key)?.let { removeUnlessMessage(it) }
             return
         }
-        published[sbn.key] = activity.key
+        index.put(sbn.key, activity.key)?.let { removeUnlessMessage(it) }
         repo.upsert(activity)
     }
 
-    private fun StatusBarNotification.toInfo(n: Notification): NotifInfo {
+    private fun importanceOf(key: String): Int = runCatching {
+        val r = Ranking()
+        if (currentRanking.getRanking(key, r)) r.importance else 3
+    }.getOrDefault(3)
+
+    /** Android 14+: hay que permitir expresamente que el PendingIntent abra la app desde segundo plano. */
+    private fun send(pi: android.app.PendingIntent) {
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                val opts = android.app.ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    .toBundle()
+                pi.send(this, 0, null, null, null, null, opts)
+            } else pi.send()
+        }
+    }
+
+    private fun StatusBarNotification.toInfo(n: Notification, fromSweep: Boolean, silentUpdate: Boolean): NotifInfo {
         val e = n.extras
         val appName = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))).toString()
@@ -82,10 +107,13 @@ class IslandNotificationListener : NotificationListenerService() {
             progressIndeterminate = e.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE),
             actions = n.actions.orEmpty().mapNotNull { a ->
                 val label = a.title?.toString() ?: return@mapNotNull null
-                label to { runCatching { a.actionIntent?.send() }; Unit }
+                label to { a.actionIntent?.let { send(it) }; Unit }
             },
-            onOpen = n.contentIntent?.let { pi -> { runCatching { pi.send() }; Unit } },
+            onOpen = n.contentIntent?.let { pi -> { send(pi) } },
             postedAt = postTime,
+            importance = importanceOf(key),
+            silentUpdate = silentUpdate,
+            fromSweep = fromSweep,
         )
     }
 }

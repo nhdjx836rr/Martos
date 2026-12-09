@@ -26,4 +26,10 @@ class IslandSettingsTest {
         assertEquals(132, IslandSettings(widthDp = 60).compactWidthDp())
         assertEquals(IslandSettings.SAFE_ZONE_DP, IslandSettings(widthDp = 140).compactWidthDp())
     }
+
+    @Test fun settings_nan_values_fall_back_to_defaults() {
+        val c = IslandSettings(alpha = Float.NaN, animSpeed = Float.NaN).clamped()
+        assertEquals(1f, c.alpha)
+        assertEquals(1f, c.animSpeed)
+    }
 }

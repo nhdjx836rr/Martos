@@ -18,4 +18,10 @@ data class NotifInfo(
     val actions: List<Pair<String, () -> Unit>>,
     val onOpen: (() -> Unit)?,
     val postedAt: Long,
+    /** Importancia del canal (NotificationManager.IMPORTANCE_*); 3 = DEFAULT. */
+    val importance: Int = 3,
+    /** Actualización de una notificación que ya conocíamos y que pide no volver a avisar. */
+    val silentUpdate: Boolean = false,
+    /** Ya estaba ahí cuando el listener se conectó: no es nueva. */
+    val fromSweep: Boolean = false,
 )

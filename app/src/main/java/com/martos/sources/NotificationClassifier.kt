@@ -48,7 +48,7 @@ object NotificationClassifier {
                 key = "dl:${n.key}", updatedAt = now, sourcePackage = n.pkg, title = n.title ?: n.appName,
                 progress = if (n.progressMax > 0 && !n.progressIndeterminate) n.progress.toFloat() / n.progressMax else null,
             )
-            !n.ongoing && n.title != null -> IslandActivity.Notification(
+            !n.ongoing && n.title != null && n.importance >= 3 && !n.silentUpdate && !n.fromSweep -> IslandActivity.Notification(
                 key = "notif", updatedAt = now, expiresAt = now + MESSAGE_MS, sourcePackage = n.pkg,
                 appName = n.appName, title = n.title, text = n.text ?: "", onOpen = n.onOpen,
             )

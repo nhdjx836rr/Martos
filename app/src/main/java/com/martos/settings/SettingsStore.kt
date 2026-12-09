@@ -1,7 +1,9 @@
 package com.martos.settings
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -14,7 +16,10 @@ import com.martos.island.model.Kind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.islandStore by preferencesDataStore("island")
+private val Context.islandStore by preferencesDataStore(
+    "island",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 class SettingsStore(context: Context) {
     private val store = context.applicationContext.islandStore
@@ -46,6 +51,7 @@ class SettingsStore(context: Context) {
         val collapse = longPreferencesKey("collapse_after")
         val haptics = booleanPreferencesKey("haptics")
         val hideFs = booleanPreferencesKey("hide_fullscreen")
+        val enabled = booleanPreferencesKey("enabled")
     }
 
     private fun Preferences.toSettings(): IslandSettings {
@@ -68,6 +74,7 @@ class SettingsStore(context: Context) {
             collapseAfterMs = this[K.collapse] ?: d.collapseAfterMs,
             haptics = this[K.haptics] ?: d.haptics,
             hideInFullscreen = this[K.hideFs] ?: d.hideInFullscreen,
+            enabled = this[K.enabled] ?: d.enabled,
         )
     }
 
@@ -78,6 +85,6 @@ class SettingsStore(context: Context) {
         this[K.glow] = s.glow; this[K.glowColor] = s.glowColorArgb; this[K.materialYou] = s.useMaterialYou
         this[K.kinds] = s.enabledKinds.map { it.name }.toSet(); this[K.blocked] = s.blockedPackages
         this[K.speed] = s.animSpeed; this[K.style] = s.animStyle.name; this[K.collapse] = s.collapseAfterMs
-        this[K.haptics] = s.haptics; this[K.hideFs] = s.hideInFullscreen
+        this[K.haptics] = s.haptics; this[K.hideFs] = s.hideInFullscreen; this[K.enabled] = s.enabled
     }
 }

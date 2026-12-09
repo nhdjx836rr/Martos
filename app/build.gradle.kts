@@ -14,6 +14,16 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // Clave de depuración fija (pública a propósito: solo firma APKs de prueba). Sin ella, cada
+    // compilación de GitHub saldría firmada distinto y no se podría actualizar encima.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("martos-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         release { isMinifyEnabled = false }
     }

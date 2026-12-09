@@ -23,6 +23,8 @@ data class IslandSettings(
     val collapseAfterMs: Long = 4000,
     val haptics: Boolean = true,
     val hideInFullscreen: Boolean = true,
+    /** Interruptor "Isla activada" de la app. */
+    val enabled: Boolean = true,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),
@@ -30,8 +32,8 @@ data class IslandSettings(
         offsetXDp = offsetXDp.coerceIn(-200, 200),
         offsetYDp = offsetYDp.coerceIn(-50, 300),
         cornerPercent = cornerPercent.coerceIn(0, 50),
-        alpha = alpha.coerceIn(0.2f, 1f),
-        animSpeed = animSpeed.coerceIn(0.5f, 2f),
+        alpha = if (alpha.isNaN()) 1f else alpha.coerceIn(0.2f, 1f),
+        animSpeed = if (animSpeed.isNaN()) 1f else animSpeed.coerceIn(0.5f, 2f),
         collapseAfterMs = collapseAfterMs.coerceIn(1000, 15000),
     )
 

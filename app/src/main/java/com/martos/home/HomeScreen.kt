@@ -35,6 +35,7 @@ fun HomeScreen(
     onToggleIsland: (Boolean) -> Unit,
     onCustomize: () -> Unit,
     onStopwatch: () -> Unit,
+    onRestricted: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -50,7 +51,7 @@ fun HomeScreen(
                     Text("Isla activada", style = MaterialTheme.typography.titleMedium)
                     Text(
                         if (permissions.canRunIsland) "Se muestra encima de todas las apps."
-                        else "Antes concede \"Mostrar sobre otras apps\".",
+                        else "Antes activa Martos en Accesibilidad.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -59,6 +60,19 @@ fun HomeScreen(
         }
 
         Text("Permisos", style = MaterialTheme.typography.titleMedium)
+        if (permissions.missing.isNotEmpty()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("¿Sale en gris o como \"ajuste restringido\"?", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Android bloquea estos permisos en apps instaladas desde un APK. Abre la info de Martos, " +
+                            "toca ⋮ arriba a la derecha → \"Permitir ajustes restringidos\" y vuelve aquí.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    FilledTonalButton(onClick = onRestricted) { Text("Abrir info de Martos") }
+                }
+            }
+        }
         rows.forEach { row ->
             Card(
                 Modifier.fillMaxWidth(),

@@ -104,21 +104,27 @@ fun AlbumArt(art: Any?, size: Dp, corner: Dp) {
 
 @Composable
 fun Equalizer(playing: Boolean, color: Color, barHeight: Dp, bars: Int = 4) {
-    val inf = rememberInfiniteTransition(label = "eq")
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        repeat(bars) { i ->
-            val s by inf.animateFloat(
-                initialValue = 0.3f, targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(450 + i * 70, delayMillis = i * 90, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                label = "bar$i",
-            )
-            Box(
-                Modifier.width(3.dp).height(barHeight)
-                    .graphicsLayer { scaleY = if (playing) s else 0.35f }
-                    .clip(RoundedCornerShape(2.dp)).background(color)
-            )
+        if (playing) {
+            // La animación infinita solo existe mientras suena: en pausa no se redibuja nada.
+            val inf = rememberInfiniteTransition(label = "eq")
+            repeat(bars) { i ->
+                val s by inf.animateFloat(
+                    initialValue = 0.3f, targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(450 + i * 70, delayMillis = i * 90, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                    label = "bar$i",
+                )
+                Bar(barHeight, color) { scaleY = s }
+            }
+        } else {
+            repeat(bars) { Bar(barHeight, color) { scaleY = 0.35f } }
         }
     }
+}
+
+@Composable
+private fun Bar(barHeight: Dp, color: Color, layer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit) {
+    Box(Modifier.width(3.dp).height(barHeight).graphicsLayer(layer).clip(RoundedCornerShape(2.dp)).background(color))
 }
 
 @Composable

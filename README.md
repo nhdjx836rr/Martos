@@ -13,10 +13,13 @@ Después vendrá un launcher propio con la misma estética.
    contiene `app-debug.apk`.
 4. En el Pixel, abre el `.zip`, toca `app-debug.apk` y permite
    "instalar apps desconocidas" cuando te lo pida.
-5. Abre **Martos** y concede los permisos que se piden en la pantalla de inicio:
-   - **Mostrar sobre otras apps**: necesario para dibujar la isla.
+5. **Antes de dar permisos:** Android bloquea ("ajuste restringido") los permisos
+   especiales en apps instaladas desde un APK. Ve a Ajustes → Apps → Martos, toca
+   **⋮** arriba a la derecha → **Permitir ajustes restringidos**.
+6. Abre **Martos** y concede los permisos que se piden en la pantalla de inicio:
+   - **Accesibilidad**: la isla se dibuja con una ventana de accesibilidad, la única que
+     puede ir encima de la barra de estado. No lee ni cambia el contenido de otras apps.
    - **Acceso a notificaciones**: música, llamadas, mensajes, Maps, Reloj.
-   - **Notificaciones**: para el aviso fijo que mantiene viva la isla.
 
 Para actualizar, instala el APK nuevo encima del anterior; los ajustes se conservan.
 

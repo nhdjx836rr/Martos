@@ -12,11 +12,13 @@ class NotificationClassifierTest {
         pkg: String = "com.example", category: String? = null, title: String? = "Título", text: String? = "Texto",
         ongoing: Boolean = false, chrono: Boolean = false, countDown: Boolean = false, whenMs: Long = 1_000,
         progress: Int = 0, max: Int = 0, indeterminate: Boolean = false, actions: List<String> = emptyList(),
+        importance: Int = 3, silentUpdate: Boolean = false, fromSweep: Boolean = false,
     ) = NotifInfo(
         key = "k", pkg = pkg, appName = "App", category = category, title = title, text = text, ongoing = ongoing,
         usesChronometer = chrono, chronometerCountDown = countDown, whenMs = whenMs,
         progress = progress, progressMax = max, progressIndeterminate = indeterminate,
         actions = actions.map { it to {} }, onOpen = {}, postedAt = 500,
+        importance = importance, silentUpdate = silentUpdate, fromSweep = fromSweep,
     )
 
     private fun classify(info: NotifInfo, blocked: Set<String> = emptySet()) = NotificationClassifier.classify(info, blocked, now = 10_000)
@@ -82,5 +84,21 @@ class NotificationClassifierTest {
 
     @Test fun classifier_message_without_title_returns_null() {
         assertNull(classify(n(title = null)))
+    }
+
+    @Test fun classifier_low_importance_message_ignored() {
+        assertNull(classify(n(category = "msg", importance = 2)))
+    }
+
+    @Test fun classifier_silent_update_of_message_ignored() {
+        assertNull(classify(n(category = "msg", silentUpdate = true)))
+    }
+
+    @Test fun classifier_messages_already_there_at_connect_ignored() {
+        assertNull(classify(n(category = "msg", fromSweep = true)))
+    }
+
+    @Test fun classifier_ongoing_from_sweep_still_shown() {
+        assertTrue(classify(n(pkg = "com.google.android.apps.maps", ongoing = true, fromSweep = true)) is IslandActivity.Navigation)
     }
 }
