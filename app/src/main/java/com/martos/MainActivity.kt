@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     BackHandler(enabled = screen != Screen.HOME) { screen = if (screen == Screen.APPS) Screen.CUSTOMIZE else Screen.HOME }
                     val settings by store.settings.collectAsState(initial = IslandSettings())
+                    val diag by com.martos.island.IslandDiagnostics.current.collectAsState()
                     val update: ((IslandSettings) -> IslandSettings) -> Unit = { f -> lifecycleScope.launch { store.update(f) } }
                     when (screen) {
                         Screen.HOME -> HomeScreen(
@@ -48,6 +49,8 @@ class MainActivity : ComponentActivity() {
                             onToggleIsland = { on -> update { it.copy(enabled = on) } },
                             onCustomize = { screen = Screen.CUSTOMIZE },
                             onStopwatch = { IslandActions.startOwnStopwatch() },
+                            diagnostics = diag.lines(),
+                            onTestIsland = { IslandActions.testIsland() },
                             onRestricted = {
                                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                             },

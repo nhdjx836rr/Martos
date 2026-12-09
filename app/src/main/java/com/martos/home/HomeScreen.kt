@@ -36,6 +36,8 @@ fun HomeScreen(
     onCustomize: () -> Unit,
     onStopwatch: () -> Unit,
     onRestricted: () -> Unit,
+    diagnostics: List<String>,
+    onTestIsland: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -91,6 +93,13 @@ fun HomeScreen(
             }
         }
 
+        FilledTonalButton(onClick = onTestIsland, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Probar la isla") }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Diagnóstico", style = MaterialTheme.typography.titleSmall)
+                diagnostics.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
         Button(onClick = onCustomize, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Personalizar la isla") }
         FilledTonalButton(onClick = onStopwatch, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = islandOn) {
             Text("Iniciar cronómetro en la isla")

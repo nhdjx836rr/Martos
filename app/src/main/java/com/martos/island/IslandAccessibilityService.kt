@@ -60,6 +60,7 @@ class IslandAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        IslandDiagnostics.update { it.copy(connected = true) }
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         wm = getSystemService(WindowManager::class.java)
         owner = OverlayLifecycleOwner().also { it.create() }
@@ -92,7 +93,12 @@ class IslandAccessibilityService : AccessibilityService() {
         }
         view = v
         updatePosition(apply = false)
-        runCatching { wm?.addView(v, params) }.onFailure { view = null }
+        runCatching { wm?.addView(v, params) }
+            .onSuccess { IslandDiagnostics.update { it.copy(windowAdded = true, windowError = null) } }
+            .onFailure { e ->
+                view = null
+                IslandDiagnostics.update { it.copy(windowAdded = false, windowError = e.javaClass.simpleName) }
+            }
     }
 
     private fun updatePosition(apply: Boolean = true) {
@@ -120,6 +126,18 @@ class IslandAccessibilityService : AccessibilityService() {
         val v = view ?: return
         val hidden = !settings.enabled || (settings.hideInFullscreen && !systemBarsVisible)
         v.visibility = if (hidden) View.GONE else View.VISIBLE
+        IslandDiagnostics.update {
+            it.copy(
+                visible = !hidden,
+                hiddenReason = when {
+                    !settings.enabled -> "desactivada en la app"
+                    hidden -> "pantalla completa"
+                    else -> null
+                },
+                systemBarsVisible = systemBarsVisible,
+                activity = state.primary?.kind?.name,
+            )
+        }
         val untouchable = hidden || state.primary == null
         val old = params.flags
         params.flags = if (untouchable) old or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -146,6 +164,7 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     private fun tearDown() {
+        IslandDiagnostics.update { IslandDiagnostics() }
         sources.forEach { runCatching { it.stop() } }
         sources.clear()
         scope?.cancel(); scope = null
