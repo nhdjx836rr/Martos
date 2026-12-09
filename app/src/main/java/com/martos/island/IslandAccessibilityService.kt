@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 class IslandAccessibilityService : AccessibilityService() {
     private var wm: WindowManager? = null
     private var view: ComposeView? = null
+    private var touchView: View? = null
     private var owner: OverlayLifecycleOwner? = null
     private var scope: CoroutineScope? = null
     private val repo get() = IslandRepository.shared
@@ -42,19 +43,28 @@ class IslandAccessibilityService : AccessibilityService() {
     private var settings by mutableStateOf(IslandSettings())
     private var state by mutableStateOf(IslandState(null, null))
 
-    private val params = WindowManager.LayoutParams(
+    /**
+     * Ventana de dibujo: ancha y de tamaño fijo, nunca recibe toques. Como no cambia de tamaño,
+     * la isla no da tirones al abrirse o cerrarse.
+     */
+    private val params = overlayParams("Martos isla", WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+
+    /** Ventana invisible del tamaño de la isla que recoge los toques y se los pasa a la de dibujo. */
+    private val touchParams = overlayParams("Martos toques", 0)
+
+    private fun overlayParams(name: String, extraFlags: Int) = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or extraFlags,
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        title = "Martos isla"
+        title = name
     }
 
     override fun onServiceConnected() {
@@ -83,11 +93,28 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
-            setContent { IslandHost(state = state, settings = settings) }
+            setContent {
+                IslandHost(state = state, settings = settings, fillWindow = true, onTouchFrame = { w, h ->
+                    val d = resources.displayMetrics.density
+                    touchParams.width = (w.value * d).toInt()
+                    touchParams.height = (h.value * d).toInt()
+                    touchView?.let { t -> runCatching { wm?.updateViewLayout(t, touchParams) } }
+                })
+            }
+        }
+        val t = View(this).apply {
+            setOnTouchListener { tv, e ->
+                val c = android.view.MotionEvent.obtain(e)
+                c.offsetLocation(TouchForward.offsetX(v.width, tv.width), 0f)
+                v.dispatchTouchEvent(c)
+                c.recycle()
+                true
+            }
         }
         view = v
+        touchView = t
         updatePosition(apply = false)
-        runCatching { wm?.addView(v, params) }
+        runCatching { wm?.addView(v, params); wm?.addView(t, touchParams) }
             .onSuccess { IslandDiagnostics.update { it.copy(windowAdded = true, windowError = null) } }
             .onFailure { e ->
                 view = null
@@ -109,7 +136,14 @@ class IslandAccessibilityService : AccessibilityService() {
         val pad = com.martos.island.ui.IslandHostFrame.PAD_DP * density
         params.x = cx - bounds.width() / 2 + (settings.offsetXDp * density).toInt()
         params.y = (cy - settings.heightDp * density / 2 - pad + settings.offsetYDp * density).toInt()
-        if (apply) view?.let { v -> runCatching { w.updateViewLayout(v, params) } }
+        params.width = bounds.width()
+        params.height = ((DRAW_HEIGHT_DP + 2 * com.martos.island.ui.IslandHostFrame.PAD_DP) * density).toInt()
+        touchParams.x = params.x
+        touchParams.y = params.y
+        if (apply) {
+            view?.let { v -> runCatching { w.updateViewLayout(v, params) } }
+            touchView?.let { t -> runCatching { w.updateViewLayout(t, touchParams) } }
+        }
     }
 
     /**
@@ -124,11 +158,13 @@ class IslandAccessibilityService : AccessibilityService() {
         IslandDiagnostics.update {
             it.copy(visible = !hidden, hiddenReason = reason, activity = state.primary?.kind?.name)
         }
+        val t = touchView ?: return
         val untouchable = hidden || state.primary == null
-        val old = params.flags
-        params.flags = if (untouchable) old or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        t.visibility = if (hidden) View.GONE else View.VISIBLE
+        val old = touchParams.flags
+        touchParams.flags = if (untouchable) old or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         else old and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-        if (old != params.flags) runCatching { wm?.updateViewLayout(v, params) }
+        if (old != touchParams.flags) runCatching { wm?.updateViewLayout(t, touchParams) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -155,10 +191,15 @@ class IslandAccessibilityService : AccessibilityService() {
         sources.clear()
         scope?.cancel(); scope = null
         view?.let { v -> runCatching { wm?.removeView(v) } }
+        touchView?.let { t -> runCatching { wm?.removeView(t) } }
         view = null
+        touchView = null
         owner?.destroy(); owner = null
     }
 }
+
+/** Alto de la ventana de dibujo: cabe la isla más alta (música, 194 dp) con margen. */
+private const val DRAW_HEIGHT_DP = 220
 
 /** Una fuente de eventos que el servicio arranca y para. */
 fun interface IslandSourceHandle { fun stop() }

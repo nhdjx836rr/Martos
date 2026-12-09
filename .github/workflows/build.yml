@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,3 +23,15 @@ jobs:
         with:
           name: Martos-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      # Deja la última APK descargable directamente, sin zip:
+      # https://github.com/<usuario>/Martos/releases/download/ultima/Martos.apk
+      - name: Publicar APK directa
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Martos.apk
+          NOTES="Última compilación: rama ${GITHUB_REF_NAME}, versión 0.1.${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})."
+          gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Martos (última versión)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          gh release upload ultima Martos.apk --clobber
+          gh release edit ultima --notes "$NOTES"

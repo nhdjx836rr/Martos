@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -76,6 +77,9 @@ fun IslandHost(
     state: IslandState,
     settings: IslandSettings,
     hidden: Boolean = false,
+    /** En la ventana real: ocupa todo el ancho y avisa del tamaño que necesita para los toques. */
+    fillWindow: Boolean = false,
+    onTouchFrame: (androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp) -> Unit = { _, _ -> },
     ui: IslandUiState = remember { IslandUiState(System::currentTimeMillis) },
 ) {
     val haptic = LocalHapticFeedback.current
@@ -115,8 +119,9 @@ fun IslandHost(
     val targetR = if (mode == Mode.EXPANDED) maxOf(14, 38 * settings.cornerPercent / 50) else h * settings.cornerPercent / 100
 
     val spec = animationSpecFor<androidx.compose.ui.unit.Dp>(settings.animStyle, settings.animSpeed)
-    val w by animateDpAsState(targetW.dp, spec, label = "w")
-    val hh by animateDpAsState(targetH.dp, spec, label = "h")
+    // Nunca más pequeña que la isla en reposo: así la cámara siempre queda tapada.
+    val w = animateIslandDp(targetW.dp, settings, floor = settings.widthDp.dp)
+    val hh = animateIslandDp(targetH.dp, settings, floor = h.dp)
     val r by animateDpAsState(targetR.dp, spec, label = "r")
     val hideAlpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "hide")
 
@@ -170,7 +175,13 @@ fun IslandHost(
     val frameH = if (settled) targetH.dp else maxOf(start.second, targetH.dp)
     val side = if (secondary != null) (bubbleSize + 6.dp) * 2 else 0.dp
     val pad = IslandHostFrame.PAD_DP.dp
-    Box(Modifier.size(frameW + side + pad * 2, frameH + pad * 2).padding(pad), contentAlignment = Alignment.TopCenter) {
+    val touchW = frameW + side + pad * 2
+    val touchH = frameH + pad * 2
+    LaunchedEffect(touchW, touchH) { onTouchFrame(touchW, touchH) }
+    Box(
+        (if (fillWindow) Modifier.fillMaxSize().padding(top = pad) else Modifier.size(touchW, touchH).padding(pad)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
     Row(
         Modifier.graphicsLayer { alpha = hideAlpha },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -247,4 +258,13 @@ fun IslandHost(
         }
     }
 }
+}
+
+@Composable
+private fun animateIslandDp(target: androidx.compose.ui.unit.Dp, settings: IslandSettings, floor: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
+    val anim = remember { Animatable(target, androidx.compose.ui.unit.Dp.VectorConverter) }
+    LaunchedEffect(target, settings.animStyle, settings.animSpeed) {
+        anim.animateTo(target, dimSpecFor(settings.animStyle, settings.animSpeed, shrinking = target < anim.value))
+    }
+    return maxOf(anim.value, floor)
 }
