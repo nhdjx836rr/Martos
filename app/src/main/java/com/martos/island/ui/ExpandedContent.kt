@@ -56,7 +56,7 @@ private val Small = TextStyle(color = Dim, fontSize = 13.sp)
 /** Alto de la isla expandida para cada tipo (dp), como en la maqueta. */
 fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
     Kind.MEDIA -> 210; Kind.TIMER -> 124; Kind.CALL -> 112; Kind.ALARM -> 112; Kind.NAVIGATION -> 112
-    Kind.CHARGING -> 112; Kind.DOWNLOAD -> 112; Kind.RECORDING -> 104; Kind.NOTIFICATION -> 112
+    Kind.CHARGING -> 132; Kind.DOWNLOAD -> 112; Kind.RECORDING -> 104; Kind.NOTIFICATION -> 112
     Kind.SYSTEM -> if (a is IslandActivity.SystemState && a.onLevel != null) 150 else 96
 }
 
@@ -72,7 +72,7 @@ fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boole
     ) {
         when (a) {
             is IslandActivity.Media -> MediaExpanded(a, now, mediaColor, onAction)
-            is IslandActivity.Charging -> ChargingExpanded(a, showPercent)
+            is IslandActivity.Charging -> ChargingExpanded(a)
             is IslandActivity.Timer -> TimerExpanded(a, now, onAction)
             is IslandActivity.Call -> CallExpanded(a, now, onAction)
             is IslandActivity.Alarm -> RowWithActions(IslandIcons.Alarm, a.kind.tint(), "Alarma", a.label, a.actions, onAction)
@@ -115,24 +115,23 @@ private fun MediaExpanded(a: IslandActivity.Media, now: Long, tint: Color, onAct
 }
 
 @Composable
-private fun ChargingExpanded(a: IslandActivity.Charging, showPercent: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        val color = if (a.event == ChargeEvent.LOW) Color(0xFFFF5A5F) else a.kind.tint()
-        Box(contentAlignment = Alignment.Center) {
-            Ring(a.percent / 100f, color, 52.dp)
-            Icon(IslandIcons.Bolt, null, tint = color, modifier = Modifier.size(20.dp))
-        }
-        Column {
-            Text(if (showPercent) "${a.percent}%" else if (a.charging) "Cargando" else "Batería", style = Big)
-            val sub = when {
-                a.event == ChargeEvent.LOW -> "Batería baja"
-                a.event == ChargeEvent.UNPLUGGED || !a.charging -> "Desconectado"
-                a.minutesToFull != null -> "Cargando · lleno en ${a.minutesToFull} min"
-                else -> "Cargando"
+private fun ChargingExpanded(a: IslandActivity.Charging) {
+    val color = batteryColor(a)
+    val (title, sub) = chargeTexts(a)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (a.charging) Icon(IslandIcons.Bolt, null, tint = color, modifier = Modifier.size(16.dp))
+                Text(title, style = Title)
             }
             Text(sub, style = Small)
         }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${a.percent}", style = Big.copy(fontSize = 38.sp, lineHeight = 38.sp))
+            Text("%", style = Big.copy(fontSize = 18.sp, color = color), modifier = Modifier.padding(bottom = 5.dp, start = 2.dp))
+        }
     }
+    BatteryBar(a)
 }
 
 @Composable

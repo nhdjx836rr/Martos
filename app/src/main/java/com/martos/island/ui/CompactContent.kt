@@ -56,6 +56,7 @@ fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int, sho
             when (a) {
                 is IslandActivity.Media -> AlbumArt(a.art, (heightDp - 12).dp, corner = 5.dp)
                 is IslandActivity.Notification -> AppIcon(a.appIcon, (heightDp - 10).dp)
+                is IslandActivity.Charging -> BatteryGlyph(a)
                 else -> Icon(leadingIcon(a), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
             }
         }
@@ -63,6 +64,7 @@ fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int, sho
         Box(Modifier.width(sideDp.dp).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
             when (a) {
                 is IslandActivity.Media -> Equalizer(playing = a.isPlaying, color = tint, barHeight = 15.dp)
+                is IslandActivity.Charging -> Text(compactText(a, now), style = Tabular.copy(color = batteryColor(a)), fontSize = 13.sp, maxLines = 1, softWrap = false)
                 else -> Text(
                     compactText(a, now, showPercent), style = Tabular.copy(color = tint), fontSize = 12.sp, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false,
@@ -76,7 +78,8 @@ fun leadingIcon(a: IslandActivity) =
     if (a is IslandActivity.SystemState) IslandIcons.forSystem(a.type) else IslandIcons.forKind(a.kind)
 
 fun compactText(a: IslandActivity, now: Long, showPercent: Boolean = true): String = when (a) {
-    is IslandActivity.Charging -> if (showPercent) "${a.percent}%" else ""
+    // La batería siempre lleva su número: sin él la isla de carga no dice nada.
+    is IslandActivity.Charging -> "${a.percent}%"
     is IslandActivity.Download -> if (showPercent) a.progress?.let { "${(it * 100).toInt()}%" } ?: "…" else ""
     is IslandActivity.SystemState -> when {
         a.level != null -> if (showPercent) "${(a.level * 100).toInt()}%" else ""

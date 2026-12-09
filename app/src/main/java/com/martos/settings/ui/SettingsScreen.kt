@@ -101,7 +101,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            SwitchRow("Mostrar porcentajes (isla y volumen)", settings.showPercent) { v -> onChange { it.copy(showPercent = v) } }
+            SwitchRow("Mostrar porcentajes (volumen, linterna, descargas)", settings.showPercent) { v -> onChange { it.copy(showPercent = v) } }
             SwitchRow("Siempre visible (apagado: se esconde en la cámara si no hay nada)", settings.alwaysVisible) { v -> onChange { it.copy(alwaysVisible = v) } }
             SwitchRow("Colores de tu fondo (Material You)", settings.useMaterialYou) { v -> onChange { it.copy(useMaterialYou = v) } }
             SliderRowF("Opacidad", settings.alpha, 0.2f..1f) { v -> onChange { it.copy(alpha = v) } }
