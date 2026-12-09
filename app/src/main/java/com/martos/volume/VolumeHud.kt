@@ -1,0 +1,327 @@
+package com.martos.volume
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.martos.settings.IslandSettings
+import com.martos.settings.VolumeStyle
+
+enum class Ringer { SOUND, VIBRATE, SILENT }
+
+/** Lo que enseña la barra: lo actualiza el servicio. */
+class VolumeHudState {
+    var visible by mutableStateOf(false)
+    var percent by mutableIntStateOf(0)
+    var ringer by mutableStateOf(Ringer.SOUND)
+    var menuOpen by mutableStateOf(false)
+}
+
+/**
+ * Barra de volumen propia. Arrastrar cambia el volumen; mantener pulsado abre Sonido / Vibración / Silencio.
+ * Ocupa la ventana entera que le da el servicio ([VolumeLogic.window]).
+ */
+@Composable
+fun VolumeHud(
+    state: VolumeHudState,
+    settings: IslandSettings,
+    onPercent: (Int) -> Unit,
+    onRinger: (Ringer) -> Unit,
+    onTouch: () -> Unit,
+) {
+    val s = settings
+    val place = VolumeLogic.window(s).place
+    val fg = Color(s.volumeColorArgb)
+    val bg = if (s.volumeDarkBg) Color(0xF0141418) else Color(0xF2F4F4F6)
+    val ink = if (s.volumeDarkBg) Color.White else Color(0xFF16161A)
+    val level by animateFloatAsState(state.percent / 100f, spring(0.8f, Spring.StiffnessMediumLow), label = "vol")
+    val latestOnPercent by rememberUpdatedState(onPercent)
+    val latestPercent by rememberUpdatedState(state.percent)
+    val vertical = place == VolumeWindow.Place.SIDE
+
+    val gestures = Modifier
+        .pointerInput(Unit) {
+            detectTapGestures(onPress = { onTouch() }, onLongPress = { state.menuOpen = true; onTouch() })
+        }
+        .pointerInput(vertical) {
+            var acc = 0f
+            detectDragGestures(onDragStart = { acc = latestPercent.toFloat(); onTouch() }) { change, d ->
+                change.consume()
+                val span = (if (vertical) size.height else size.width).toFloat().coerceAtLeast(1f)
+                acc = (acc + (if (vertical) -d.y else d.x) / span * 100f).coerceIn(0f, 100f)
+                latestOnPercent(acc.toInt())
+                onTouch()
+            }
+        }
+
+    val outer = when (place) {
+        VolumeWindow.Place.SIDE -> if (s.volumeLeft) Alignment.CenterStart else Alignment.CenterEnd
+        VolumeWindow.Place.BOTTOM -> Alignment.BottomCenter
+        VolumeWindow.Place.TOP -> Alignment.TopCenter
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = outer) {
+        val appear by animateFloatAsState(if (state.visible) 1f else 0.6f, spring(0.55f, 420f), label = "in")
+        AnimatedVisibility(state.visible, enter = fadeIn(), exit = fadeOut()) {
+            val bar: @Composable () -> Unit = {
+                Box(Modifier.scale(appear).then(gestures)) {
+                    when (s.volumeStyle) {
+                        VolumeStyle.PILL -> Pill(level, state, s, fg, bg, ink)
+                        VolumeStyle.LINE -> Line(level, state, s, fg, bg, ink, glow = false)
+                        VolumeStyle.NEON -> Line(level, state, s, fg, bg, ink, glow = true)
+                        VolumeStyle.CARD -> CardBar(level, state, s, fg, bg, ink)
+                        VolumeStyle.RING -> Ring(level, state, s, fg, bg, ink)
+                        VolumeStyle.SEG -> Segments(level, state, s, fg, bg, ink)
+                        VolumeStyle.BOTTOM, VolumeStyle.ISLAND -> Horizontal(level, state, s, fg, bg, ink)
+                    }
+                }
+            }
+            val menu: @Composable () -> Unit = {
+                AnimatedVisibility(state.menuOpen, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+                    RingerMenu(state.ringer, vertical, bg, ink, fg) { onRinger(it); onTouch() }
+                }
+            }
+            when (place) {
+                VolumeWindow.Place.SIDE -> Row(
+                    Modifier.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) { if (s.volumeLeft) { bar(); menu() } else { menu(); bar() } }
+                VolumeWindow.Place.BOTTOM -> Column(
+                    Modifier.padding(bottom = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) { menu(); bar() }
+                VolumeWindow.Place.TOP -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) { bar(); menu() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+    val w = (s.volumeThicknessDp * 4).dp.coerceAtLeast(30.dp)
+    Box(Modifier.width(w).height(s.volumeLengthDp.dp).clip(RoundedCornerShape(w / 2)).background(bg)) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(fg))
+        if (s.volumeShowPercent) Text("${st.percent}", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (s.volumeShowIcon) Glyph(st, if (level > 0.12f) bg else ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(18.dp))
+    }
+}
+
+@Composable
+private fun Line(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, glow: Boolean) {
+    val t = s.volumeThicknessDp.dp
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Sin porcentaje no se dibuja la burbuja: así no queda un cuadrado vacío.
+        if (s.volumeShowPercent) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Text("${st.percent}", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Canvas(Modifier.width(t + if (glow) 16.dp else 0.dp).height(s.volumeLengthDp.dp)) {
+            val x = size.width / 2
+            val sw = t.toPx()
+            val top = sw / 2
+            val bottom = size.height - sw / 2
+            val y = bottom - (bottom - top) * level
+            drawLine(if (glow) fg.copy(alpha = 0.18f) else bg, Offset(x, top), Offset(x, bottom), sw, StrokeCap.Round)
+            if (glow) listOf(4f to 0.12f, 2.2f to 0.22f, 1.4f to 0.4f).forEach { (k, a) ->
+                drawLine(fg.copy(alpha = a), Offset(x, y), Offset(x, bottom), sw * k, StrokeCap.Round)
+            }
+            drawLine(fg, Offset(x, y), Offset(x, bottom), sw, StrokeCap.Round)
+        }
+        if (s.volumeShowIcon) Glyph(st, if (glow) fg else ink, Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun CardBar(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+    Column(
+        Modifier.clip(RoundedCornerShape(22.dp)).background(bg).padding(horizontal = 14.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (s.volumeShowIcon) Glyph(st, ink, Modifier.size(20.dp))
+        Box(Modifier.width(s.volumeThicknessDp.dp.coerceAtLeast(6.dp)).height((s.volumeLengthDp - 70).dp).clip(CircleShape).background(ink.copy(alpha = 0.15f))) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).clip(CircleShape).background(fg))
+        }
+        if (s.volumeShowPercent) Text("${st.percent}%", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Ring(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+    Box(Modifier.size(112.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(92.dp)) {
+            val sw = s.volumeThicknessDp.dp.toPx()
+            val inset = sw / 2
+            val arcSize = Size(size.width - sw, size.height - sw)
+            drawArc(ink.copy(alpha = 0.15f), 135f, 270f, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(fg, 135f, 270f * level, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (s.volumeShowIcon) Glyph(st, ink, Modifier.size(18.dp))
+            if (s.volumeShowPercent) Text("${st.percent}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun Segments(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+    val count = 15
+    Column(
+        Modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (s.volumeShowPercent) Text("${st.percent}", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Canvas(Modifier.width((s.volumeThicknessDp * 2 + 8).dp).height((s.volumeLengthDp - 70).dp)) {
+            val gap = 3.dp.toPx()
+            val h = (size.height - gap * (count - 1)) / count
+            val lit = (level * count + 0.001f).toInt()
+            for (i in 0 until count) {
+                val y = size.height - (i + 1) * h - i * gap
+                drawRoundRect(if (i < lit) fg else ink.copy(alpha = 0.14f), Offset(0f, y), Size(size.width, h),
+                    androidx.compose.ui.geometry.CornerRadius(h / 2))
+            }
+        }
+        if (s.volumeShowIcon) Glyph(st, ink, Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun Horizontal(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+    val island = s.volumeStyle == VolumeStyle.ISLAND
+    Row(
+        Modifier.width(s.volumeLengthDp.dp).height(if (island) 38.dp else 52.dp)
+            .clip(RoundedCornerShape(if (island) 19.dp else 26.dp))
+            .background(if (island) Color.Black else bg)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        val c = if (island) Color.White else ink
+        if (s.volumeShowIcon) Glyph(st, c, Modifier.size(18.dp))
+        Box(Modifier.weight(1f).height(s.volumeThicknessDp.dp.coerceAtMost(if (island) 8.dp else 16.dp)).clip(CircleShape).background(c.copy(alpha = 0.18f))) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(level).clip(CircleShape).background(fg))
+        }
+        if (s.volumeShowPercent) Text("${st.percent}", color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color, accent: Color, onPick: (Ringer) -> Unit) {
+    val items: @Composable () -> Unit = {
+        listOf(Ringer.SOUND to "Sonido", Ringer.VIBRATE to "Vibración", Ringer.SILENT to "Silencio").forEach { (r, label) ->
+            val on = r == current
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) accent else Color.Transparent)
+                    .clickable { onPick(r) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val c = if (on) (if (accent.luminanceish() > 0.6f) Color.Black else Color.White) else ink
+                RingerGlyph(r, c, Modifier.size(18.dp))
+                Text(label, color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+    val m = Modifier.clip(RoundedCornerShape(20.dp)).background(bg).padding(6.dp)
+    if (vertical) Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) { items() }
+    else Row(m, horizontalArrangement = Arrangement.spacedBy(2.dp)) { items() }
+}
+
+private fun Color.luminanceish() = 0.3f * red + 0.59f * green + 0.11f * blue
+
+@Composable
+private fun Glyph(st: VolumeHudState, color: Color, modifier: Modifier) {
+    if (st.ringer != Ringer.SOUND && st.percent == 0) RingerGlyph(st.ringer, color, modifier)
+    else Canvas(modifier) { speaker(color, if (st.percent == 0) 0 else if (st.percent < 50) 1 else 2) }
+}
+
+@Composable
+private fun RingerGlyph(r: Ringer, color: Color, modifier: Modifier) = Canvas(modifier) {
+    when (r) {
+        Ringer.SOUND -> bell(color, crossed = false)
+        Ringer.SILENT -> bell(color, crossed = true)
+        Ringer.VIBRATE -> {
+            val w = size.width; val h = size.height; val sw = w * 0.1f
+            drawRoundRect(color, Offset(w * 0.32f, h * 0.12f), Size(w * 0.36f, h * 0.76f),
+                androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = Stroke(sw))
+            listOf(0.14f, 0.86f).forEach { x ->
+                drawLine(color, Offset(w * x, h * 0.35f), Offset(w * x, h * 0.65f), sw, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+private fun DrawScope.speaker(color: Color, waves: Int) {
+    val w = size.width; val h = size.height
+    val p = Path().apply {
+        moveTo(w * 0.1f, h * 0.38f); lineTo(w * 0.3f, h * 0.38f); lineTo(w * 0.52f, h * 0.16f)
+        lineTo(w * 0.52f, h * 0.84f); lineTo(w * 0.3f, h * 0.62f); lineTo(w * 0.1f, h * 0.62f); close()
+    }
+    drawPath(p, color)
+    val sw = w * 0.09f
+    if (waves == 0) {
+        drawLine(color, Offset(w * 0.66f, h * 0.36f), Offset(w * 0.92f, h * 0.64f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.92f, h * 0.36f), Offset(w * 0.66f, h * 0.64f), sw, StrokeCap.Round)
+    }
+    for (i in 1..waves) {
+        val r = w * (0.14f + 0.16f * i)
+        drawArc(color, -50f, 100f, false, Offset(w * 0.5f - r, h * 0.5f - r), Size(r * 2, r * 2), style = Stroke(sw, cap = StrokeCap.Round))
+    }
+}
+
+private fun DrawScope.bell(color: Color, crossed: Boolean) {
+    val w = size.width; val h = size.height
+    val p = Path().apply {
+        moveTo(w * 0.2f, h * 0.74f); lineTo(w * 0.8f, h * 0.74f); lineTo(w * 0.72f, h * 0.62f)
+        lineTo(w * 0.72f, h * 0.42f)
+        cubicTo(w * 0.72f, h * 0.2f, w * 0.28f, h * 0.2f, w * 0.28f, h * 0.42f)
+        lineTo(w * 0.28f, h * 0.62f); close()
+    }
+    drawPath(p, color)
+    drawCircle(color, w * 0.08f, Offset(w * 0.5f, h * 0.84f))
+    if (crossed) drawLine(color, Offset(w * 0.12f, h * 0.1f), Offset(w * 0.88f, h * 0.9f), w * 0.09f, StrokeCap.Round)
+}

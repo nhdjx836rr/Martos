@@ -1,0 +1,173 @@
+package com.martos.volume
+
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.media.AudioManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.martos.settings.IslandSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Barra de volumen propia: el servicio de accesibilidad le pasa las teclas de volumen,
+ * ella cambia el volumen multimedia sin que salga la barra del sistema y dibuja la suya.
+ */
+class VolumeController(
+    private val context: Context,
+    private val wm: WindowManager,
+    private val scope: CoroutineScope,
+    private val owner: Any,
+) {
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val state = VolumeHudState()
+    private var settings by mutableStateOf(IslandSettings())
+    private var view: ComposeView? = null
+    private var hideJob: Job? = null
+
+    private val params = WindowManager.LayoutParams(
+        0, 0,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        title = "Martos volumen"
+    }
+
+    fun update(s: IslandSettings, topCenterYPx: Int) {
+        settings = s
+        val d = context.resources.displayMetrics.density
+        val w = VolumeLogic.window(s)
+        params.width = (w.widthDp * d).toInt()
+        params.height = (w.heightDp * d).toInt()
+        params.x = 0
+        when (w.place) {
+            VolumeWindow.Place.SIDE -> { params.gravity = Gravity.CENTER_VERTICAL or (if (s.volumeLeft) Gravity.START else Gravity.END); params.y = 0 }
+            VolumeWindow.Place.BOTTOM -> { params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; params.y = 0 }
+            VolumeWindow.Place.TOP -> { params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; params.y = (topCenterYPx - 19 * d).toInt() }
+        }
+        view?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
+        if (!s.volumeEnabled) hide()
+    }
+
+    /** true si la tecla es nuestra (y no la verá el sistema). */
+    fun onKey(event: KeyEvent): Boolean {
+        val dir = VolumeLogic.direction(event.keyCode, settings.volumeEnabled) ?: return false
+        // En llamada manda el sistema: así el volumen de la llamada sigue funcionando como siempre.
+        if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return false
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val ok = runCatching {
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (dir > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
+            }.isSuccess
+            if (!ok) return false
+            show()
+        }
+        return true
+    }
+
+    private fun refresh() {
+        state.percent = VolumeLogic.percent(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+        state.ringer = when (audio.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> Ringer.SILENT
+            AudioManager.RINGER_MODE_VIBRATE -> Ringer.VIBRATE
+            else -> Ringer.SOUND
+        }
+    }
+
+    private fun show() {
+        ensureView()
+        refresh()
+        state.visible = true
+        view?.visibility = View.VISIBLE
+        setTouchable(true)
+        scheduleHide()
+    }
+
+    private fun scheduleHide() {
+        hideJob?.cancel()
+        hideJob = scope.launch {
+            delay(if (state.menuOpen) 4000 else settings.volumeHideMs)
+            hide()
+        }
+    }
+
+    private fun hide() {
+        hideJob?.cancel()
+        state.visible = false
+        state.menuOpen = false
+        setTouchable(false)
+        scope.launch { delay(400); if (!state.visible) view?.visibility = View.GONE }
+    }
+
+    private fun setTouchable(on: Boolean) {
+        val v = view ?: return
+        val old = params.flags
+        params.flags = if (on) old and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else old or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (old != params.flags) runCatching { wm.updateViewLayout(v, params) }
+    }
+
+    private fun setPercent(p: Int) {
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (p * max + 50) / 100, 0) }
+        refresh()
+    }
+
+    private fun setRinger(r: Ringer) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val mode = when (r) {
+            Ringer.SOUND -> AudioManager.RINGER_MODE_NORMAL
+            Ringer.VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
+            Ringer.SILENT -> AudioManager.RINGER_MODE_SILENT
+        }
+        val ok = runCatching { audio.ringerMode = mode }.isSuccess
+        if (!ok && !nm.isNotificationPolicyAccessGranted) {
+            // Android pide el permiso "No molestar" para poner el móvil en silencio.
+            hide()
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return
+        }
+        refresh()
+        state.menuOpen = false
+    }
+
+    private fun ensureView() {
+        if (view != null) return
+        val v = ComposeView(context).apply {
+            (owner as? LifecycleOwner)?.let { setViewTreeLifecycleOwner(it) }
+            (owner as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
+            (owner as? ViewModelStoreOwner)?.let { setViewTreeViewModelStoreOwner(it) }
+            setContent {
+                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide)
+            }
+        }
+        runCatching { wm.addView(v, params) }.onSuccess { view = v }
+    }
+
+    fun tearDown() {
+        hideJob?.cancel()
+        view?.let { v -> runCatching { wm.removeView(v) } }
+        view = null
+    }
+}

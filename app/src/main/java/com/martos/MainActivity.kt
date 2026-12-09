@@ -58,6 +58,11 @@ class MainActivity : ComponentActivity() {
                                 cm.setPrimaryClip(android.content.ClipData.newPlainText("Fallo de Martos", crash))
                             },
                             onClearCrash = { CrashLog.clear(this@MainActivity); crash = null },
+                            onCopyReport = {
+                                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("Informe de Martos", "Martos ${BuildConfig.VERSION_NAME}\n" + diag.report()))
+                                android.widget.Toast.makeText(this@MainActivity, "Informe copiado", android.widget.Toast.LENGTH_SHORT).show()
+                            },
                             onRestricted = {
                                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                             },
@@ -92,7 +97,14 @@ class MainActivity : ComponentActivity() {
         PermissionRow("Acceso a notificaciones", "Música, llamadas, mensajes, Maps y Reloj. Nada sale del teléfono.", permissions.notificationListener) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         },
+        PermissionRow("No molestar", "Para poner el móvil en silencio desde la barra de volumen (opcional).", dndGranted()) {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        },
     )
+
+    private fun dndGranted() = runCatching {
+        getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted
+    }.getOrDefault(false)
 
     enum class Screen { HOME, CUSTOMIZE, APPS }
 }

@@ -73,8 +73,9 @@ object NotificationClassifier {
 
     /** Grabadora de Google o grabación de pantalla (con o sin cronómetro en el aviso). */
     private fun isRecording(n: NotifInfo): Boolean {
+        // La Grabadora a veces publica su aviso sin marcarlo como fijo: basta con que lleve cronómetro.
+        if (n.pkg == RECORDER) return n.ongoing || n.usesChronometer || n.customChronoStart != null
         if (!n.ongoing) return false
-        if (n.pkg == RECORDER) return true
         if (n.pkg != SYSTEMUI) return false
         val t = n.title.orEmpty().lowercase()
         return n.usesChronometer || n.customChronoStart != null || "grab" in t || "record" in t

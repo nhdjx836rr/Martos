@@ -53,6 +53,16 @@ class SettingsStore(context: Context) {
         val hideFs = booleanPreferencesKey("hide_fullscreen")
         val enabled = booleanPreferencesKey("enabled")
         val alwaysVisible = booleanPreferencesKey("always_visible")
+        val volOn = booleanPreferencesKey("vol_on")
+        val volStyle = stringPreferencesKey("vol_style")
+        val volColor = longPreferencesKey("vol_color")
+        val volDark = booleanPreferencesKey("vol_dark")
+        val volThick = intPreferencesKey("vol_thick")
+        val volLen = intPreferencesKey("vol_len")
+        val volLeft = booleanPreferencesKey("vol_left")
+        val volPct = booleanPreferencesKey("vol_pct")
+        val volIcon = booleanPreferencesKey("vol_icon")
+        val volHide = longPreferencesKey("vol_hide")
     }
 
     private fun Preferences.toSettings(): IslandSettings {
@@ -77,6 +87,16 @@ class SettingsStore(context: Context) {
             hideInFullscreen = this[K.hideFs] ?: d.hideInFullscreen,
             enabled = this[K.enabled] ?: d.enabled,
             alwaysVisible = this[K.alwaysVisible] ?: d.alwaysVisible,
+            volumeEnabled = this[K.volOn] ?: d.volumeEnabled,
+            volumeStyle = this[K.volStyle]?.let { n -> VolumeStyle.entries.firstOrNull { it.name == n } } ?: d.volumeStyle,
+            volumeColorArgb = this[K.volColor] ?: d.volumeColorArgb,
+            volumeDarkBg = this[K.volDark] ?: d.volumeDarkBg,
+            volumeThicknessDp = this[K.volThick] ?: d.volumeThicknessDp,
+            volumeLengthDp = this[K.volLen] ?: d.volumeLengthDp,
+            volumeLeft = this[K.volLeft] ?: d.volumeLeft,
+            volumeShowPercent = this[K.volPct] ?: d.volumeShowPercent,
+            volumeShowIcon = this[K.volIcon] ?: d.volumeShowIcon,
+            volumeHideMs = this[K.volHide] ?: d.volumeHideMs,
         )
     }
 
@@ -88,5 +108,8 @@ class SettingsStore(context: Context) {
         this[K.kinds] = s.enabledKinds.map { it.name }.toSet(); this[K.blocked] = s.blockedPackages
         this[K.speed] = s.animSpeed; this[K.style] = s.animStyle.name; this[K.collapse] = s.collapseAfterMs
         this[K.haptics] = s.haptics; this[K.hideFs] = s.hideInFullscreen; this[K.enabled] = s.enabled; this[K.alwaysVisible] = s.alwaysVisible
+        this[K.volOn] = s.volumeEnabled; this[K.volStyle] = s.volumeStyle.name; this[K.volColor] = s.volumeColorArgb
+        this[K.volDark] = s.volumeDarkBg; this[K.volThick] = s.volumeThicknessDp; this[K.volLen] = s.volumeLengthDp
+        this[K.volLeft] = s.volumeLeft; this[K.volPct] = s.volumeShowPercent; this[K.volIcon] = s.volumeShowIcon; this[K.volHide] = s.volumeHideMs
     }
 }

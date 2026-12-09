@@ -132,6 +132,36 @@ fun SettingsScreen(
             SwitchRow("Vibración al tocar", settings.haptics) { v -> onChange { it.copy(haptics = v) } }
         }
 
+        Section("Barra de volumen") {
+            SwitchRow("Usar la barra de Martos (sustituye a la del sistema)", settings.volumeEnabled) { v -> onChange { it.copy(volumeEnabled = v) } }
+            if (settings.volumeEnabled) {
+                Text("Mantén pulsada la barra para elegir Sonido, Vibración o Silencio. Arrástrala para cambiar el volumen.", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.martos.settings.VolumeStyle.entries.forEach { st ->
+                        FilterChip(selected = settings.volumeStyle == st, onClick = { onChange { it.copy(volumeStyle = st) } }, label = { Text(st.label) })
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    IslandSettings.VOLUME_COLORS.forEach { (name, argb) ->
+                        Box(
+                            Modifier.size(36.dp).background(Color(argb), CircleShape)
+                                .border(if (settings.volumeColorArgb == argb) 3.dp else 1.dp, if (settings.volumeColorArgb == argb) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.12f), CircleShape)
+                                .clickable(onClickLabel = name) { onChange { it.copy(volumeColorArgb = argb) } }
+                                .semantics { contentDescription = name },
+                        )
+                    }
+                }
+                SwitchRow("Fondo oscuro", settings.volumeDarkBg) { v -> onChange { it.copy(volumeDarkBg = v) } }
+                SliderRow("Grosor", settings.volumeThicknessDp, 4f..16f) { v -> onChange { it.copy(volumeThicknessDp = v) } }
+                SliderRow("Largo", settings.volumeLengthDp, 140f..300f) { v -> onChange { it.copy(volumeLengthDp = v) } }
+                SwitchRow("A la izquierda", settings.volumeLeft) { v -> onChange { it.copy(volumeLeft = v) } }
+                SwitchRow("Mostrar porcentaje", settings.volumeShowPercent) { v -> onChange { it.copy(volumeShowPercent = v) } }
+                SwitchRow("Mostrar icono", settings.volumeShowIcon) { v -> onChange { it.copy(volumeShowIcon = v) } }
+                SliderRow("Esconder tras", (settings.volumeHideMs / 1000).toInt(), 1f..6f, suffix = " s") { v -> onChange { it.copy(volumeHideMs = v * 1000L) } }
+                Text("Pulsa un botón de volumen para verla. En llamada se usa la del sistema.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
         Spacer(Modifier.height(40.dp))
     }
 }

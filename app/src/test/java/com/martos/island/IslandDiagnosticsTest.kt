@@ -46,4 +46,13 @@ class IslandDiagnosticsTest {
         val d = IslandDiagnostics().withOngoing("Reloj: a").withOngoing("Grabadora: b").withOngoing("Reloj: c")
         assertEquals(listOf("Reloj: c", "Grabadora: b"), d.ongoing)
     }
+
+    @Test fun report_keeps_the_last_ten_notifications_of_any_app() {
+        var d = IslandDiagnostics()
+        (1..12).forEach { d = d.withRecent("n$it") }
+        assertEquals(10, d.recent.size)
+        assertEquals("n12", d.recent.first())
+        assertEquals(true, d.report().contains("n12"))
+    }
+
 }

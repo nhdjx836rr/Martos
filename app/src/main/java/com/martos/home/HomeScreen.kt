@@ -1,5 +1,9 @@
 package com.martos.home
 
+import androidx.compose.foundation.layout.size
+
+import androidx.compose.foundation.background
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,13 +46,17 @@ fun HomeScreen(
     crash: String? = null,
     onCopyCrash: () -> Unit = {},
     onClearCrash: () -> Unit = {},
+    onCopyReport: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Text("Martos", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            MartosLogo(Modifier.size(56.dp))
+            Text("Martos", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        }
         Text("Tu isla dinámica para el Pixel 9.", style = MaterialTheme.typography.bodyLarge)
         Text("Versión ${com.martos.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium)
 
@@ -116,11 +124,28 @@ fun HomeScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Diagnóstico", style = MaterialTheme.typography.titleSmall)
                 diagnostics.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                FilledTonalButton(onClick = onCopyReport, modifier = Modifier.fillMaxWidth()) { Text("Copiar informe") }
+                Text("Si algo no sale en la isla (cronómetro, grabadora…), ábrelo, vuelve aquí, pulsa Copiar informe y pégaselo a Claude.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Button(onClick = onCustomize, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Personalizar la isla") }
         FilledTonalButton(onClick = onStopwatch, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = islandOn) {
             Text("Iniciar cronómetro en la isla")
         }
+    }
+}
+
+/** El logo de Martos: la M blanca sobre negro, igual que el icono de la app. */
+@Composable
+fun MartosLogo(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Box(
+        modifier.background(androidx.compose.ui.graphics.Color.Black, androidx.compose.foundation.shape.RoundedCornerShape(percent = 24)),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.martos.R.drawable.ic_launcher_foreground),
+            contentDescription = "Martos",
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }

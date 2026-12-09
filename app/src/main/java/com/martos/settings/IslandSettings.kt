@@ -6,6 +6,10 @@ enum class AnimStyle(val label: String) {
     SPRING("Resorte"), SMOOTH("Suave"), SNAPPY("Rápida"), ELASTIC("Elástica"), GENTLE("Lenta"), JELLY("Gelatina"),
 }
 
+enum class VolumeStyle(val label: String) {
+    ISLAND("Isla"), PILL("Píldora"), LINE("Línea"), CARD("Tarjeta"), RING("Anillo"), SEG("Segmentos"), BOTTOM("Abajo"), NEON("Neón"),
+}
+
 /** Todo lo que se puede personalizar de la isla. Los valores de fábrica salen de la maqueta validada. */
 data class IslandSettings(
     val widthDp: Int = 84,
@@ -29,6 +33,17 @@ data class IslandSettings(
     val enabled: Boolean = true,
     /** Encendido: la píldora se ve siempre. Apagado: en reposo se esconde dentro de la cámara. */
     val alwaysVisible: Boolean = true,
+    /** Barra de volumen propia: sustituye a la del sistema. */
+    val volumeEnabled: Boolean = true,
+    val volumeStyle: VolumeStyle = VolumeStyle.PILL,
+    val volumeColorArgb: Long = 0xFFFFFFFF,
+    val volumeDarkBg: Boolean = true,
+    val volumeThicknessDp: Int = 10,
+    val volumeLengthDp: Int = 200,
+    val volumeLeft: Boolean = false,
+    val volumeShowPercent: Boolean = true,
+    val volumeShowIcon: Boolean = true,
+    val volumeHideMs: Long = 2000,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),
@@ -39,6 +54,9 @@ data class IslandSettings(
         alpha = if (alpha.isNaN()) 1f else alpha.coerceIn(0.2f, 1f),
         animSpeed = if (animSpeed.isNaN()) 1f else animSpeed.coerceIn(0.5f, 2f),
         collapseAfterMs = collapseAfterMs.coerceIn(1000, 15000),
+        volumeThicknessDp = volumeThicknessDp.coerceIn(4, 16),
+        volumeLengthDp = volumeLengthDp.coerceIn(140, 300),
+        volumeHideMs = volumeHideMs.coerceIn(1000, 6000),
     )
 
     /** Ancho de la isla compacta: nunca sale de la zona segura entre la hora y los iconos. */
@@ -51,6 +69,10 @@ data class IslandSettings(
             "Océano" to 0xFF0C2B3E, "Bosque" to 0xFF0F2A1D, "Vino" to 0xFF3A1222,
             "Ciruela" to 0xFF2E1438, "Pizarra" to 0xFF1E2630, "Café" to 0xFF2B1D14,
             "Medianoche" to 0xFF0B1030, "Musgo" to 0xFF1F2A12, "Granate" to 0xFF2A0E0E,
+        )
+        val VOLUME_COLORS: List<Pair<String, Long>> = listOf(
+            "Blanco" to 0xFFFFFFFF, "Lila" to 0xFF8B7CFF, "Azul" to 0xFF4DA3FF, "Verde" to 0xFF3DDC84,
+            "Naranja" to 0xFFFF9F43, "Rosa" to 0xFFFF5C8A, "Cian" to 0xFF22D3EE,
         )
     }
 }

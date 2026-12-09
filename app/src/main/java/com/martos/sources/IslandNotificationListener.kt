@@ -74,6 +74,13 @@ class IslandNotificationListener : NotificationListenerService() {
                 " → ${activity?.kind?.name ?: "nada"}"
             com.martos.island.IslandDiagnostics.update { it.withOngoing(entry) }
         }
+        run {
+            val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+            val entry = "$t ${info.appName} (${sbn.packageName}) · fija ${if (info.ongoing) "sí" else "no"}" +
+                " · crono ${if (info.usesChronometer) "sí" else "no"} · ${n.category ?: "-"} · \"${info.title.orEmpty().take(24)}\"" +
+                " → ${activity?.kind?.name ?: "nada"}"
+            com.martos.island.IslandDiagnostics.update { it.withRecent(entry) }
+        }
         if (activity == null) {
             index.remove(sbn.key)?.let { removeUnlessMessage(it) }
             return

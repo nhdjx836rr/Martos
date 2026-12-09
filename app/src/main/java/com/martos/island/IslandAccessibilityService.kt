@@ -40,6 +40,7 @@ class IslandAccessibilityService : AccessibilityService() {
     private var scope: CoroutineScope? = null
     private val repo get() = IslandRepository.shared
     private val sources = mutableListOf<IslandSourceHandle>()
+    private var volume: com.martos.volume.VolumeController? = null
 
     private var settings by mutableStateOf(IslandSettings())
     private var state by mutableStateOf(IslandState(null, null))
@@ -76,6 +77,7 @@ class IslandAccessibilityService : AccessibilityService() {
         wm = getSystemService(WindowManager::class.java)
         owner = OverlayLifecycleOwner().also { it.create() }
         addOverlay()
+        volume = com.martos.volume.VolumeController(this, wm!!, s, owner!!)
         sources += IslandSources.startAll(this)
         s.launch { repo.state.collect { state = it; applyVisibility() } }
         s.launch { repo.liveKinds.collect { k -> IslandDiagnostics.update { it.copy(live = k.map { kind -> kind.labelEs() }) } } }
@@ -145,6 +147,7 @@ class IslandAccessibilityService : AccessibilityService() {
         params.height = ((DRAW_HEIGHT_DP + 2 * com.martos.island.ui.IslandHostFrame.PAD_DP) * density).toInt()
         touchParams.x = params.x
         touchParams.y = params.y
+        volume?.update(settings, cy)
         if (apply) {
             view?.let { v -> runCatching { w.updateViewLayout(v, params) } }
             touchView?.let { t -> runCatching { w.updateViewLayout(t, touchParams) } }
@@ -178,6 +181,10 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+
+    /** Las teclas de volumen: si la barra propia está activada se la queda; si no, sigue al sistema. */
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean =
+        runCatching { volume?.onKey(event) ?: false }.getOrDefault(false)
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
@@ -194,6 +201,7 @@ class IslandAccessibilityService : AccessibilityService() {
         IslandDiagnostics.update { IslandDiagnostics() }
         sources.forEach { runCatching { it.stop() } }
         sources.clear()
+        volume?.tearDown(); volume = null
         scope?.cancel(); scope = null
         view?.let { v -> runCatching { wm?.removeView(v) } }
         touchView?.let { t -> runCatching { wm?.removeView(t) } }

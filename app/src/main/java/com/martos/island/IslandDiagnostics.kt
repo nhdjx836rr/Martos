@@ -17,6 +17,8 @@ data class IslandDiagnostics(
     val ongoing: List<String> = emptyList(),
     /** Todo lo que la isla tiene ahora mismo, se vea o no. */
     val live: List<String> = emptyList(),
+    /** Últimas notificaciones de cualquier app y qué decidió la isla con cada una. */
+    val recent: List<String> = emptyList(),
 ) {
     fun lines(): List<String> = buildList {
         add("Servicio de la isla: " + if (connected) "conectado" else "no conectado")
@@ -34,6 +36,18 @@ data class IslandDiagnostics(
             ongoing.forEach { add("· $it") }
         }
     }
+
+    /** Informe completo para copiar y pegar en el chat. */
+    fun report(): String = buildString {
+        lines().forEach { appendLine(it) }
+        if (recent.isNotEmpty()) {
+            appendLine("Últimas notificaciones:")
+            recent.forEach { appendLine("· $it") }
+        }
+        append("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MODEL}")
+    }
+
+    fun withRecent(entry: String): IslandDiagnostics = copy(recent = (listOf(entry) + recent).take(10))
 
     /** Añade un aviso fijo al principio; si la app ya estaba, sustituye su entrada. Guarda 4. */
     fun withOngoing(entry: String): IslandDiagnostics {

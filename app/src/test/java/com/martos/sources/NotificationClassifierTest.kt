@@ -140,4 +140,10 @@ class NotificationClassifierTest {
         assertEquals(40_000L, a.baseElapsed)
         assertEquals(true, a.countDown)
     }
+
+    @Test fun classifier_recorder_with_chronometer_even_if_not_marked_ongoing() {
+        val a = classify(n(pkg = NotificationClassifier.RECORDER, ongoing = false, chrono = true, whenMs = 2_000)) as IslandActivity.Recording
+        assertEquals(2_000L, a.since)
+    }
+
 }
