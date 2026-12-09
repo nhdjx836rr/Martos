@@ -57,6 +57,26 @@ class MediaSource(private val context: Context) {
         publish()
     }
 
+    /** Abre la pantalla de lo que suena; si la app no la da, abre la app sin más. */
+    private fun open(c: MediaController) {
+        val pi = c.sessionActivity
+        if (pi != null && runCatching { send(pi) }.isSuccess) return
+        runCatching {
+            context.packageManager.getLaunchIntentForPackage(c.packageName)
+                ?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                ?.let(context::startActivity)
+        }
+    }
+
+    private fun send(pi: android.app.PendingIntent) {
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            val opts = android.app.ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                .toBundle()
+            pi.send(context, 0, null, null, null, null, opts)
+        } else pi.send()
+    }
+
     private fun publish() {
         val c = current ?: run { repo.remove("media"); return }
         val meta = c.metadata
@@ -75,6 +95,7 @@ class MediaSource(private val context: Context) {
             controls = MediaControls(play = { t.play() }, pause = { t.pause() }, prev = { t.skipToPrevious() }, next = { t.skipToNext() }),
             now = state?.lastPositionUpdateTime?.takeIf { it > 0 }?.let { android.os.SystemClock.elapsedRealtime().let { er -> System.currentTimeMillis() - (er - it) } }
                 ?: System.currentTimeMillis(),
+            onOpen = { open(c) },
         )
         if (activity == null) repo.remove("media") else repo.upsert(activity)
     }

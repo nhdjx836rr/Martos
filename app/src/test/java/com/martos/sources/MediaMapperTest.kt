@@ -4,6 +4,7 @@ import com.martos.island.model.ActionIcon
 import com.martos.island.model.IslandActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaMapperTest {
@@ -32,5 +33,12 @@ class MediaMapperTest {
     @Test fun media_stopped_returns_null() {
         assertNull(map(state = 1))
         assertNull(map(state = 0))
+    }
+
+    @Test fun media_keeps_open_app_action() {
+        var opened = false
+        val a = MediaMapper.toActivity("com.spotify.music", "Canción", "Artista", null, MediaMapper.STATE_PLAYING, 0, 1, controls, now = 5, onOpen = { opened = true }) as IslandActivity.Media
+        a.onOpen!!.invoke()
+        assertTrue(opened)
     }
 }

@@ -58,6 +58,8 @@ sealed interface IslandActivity {
         override val key: String, override val updatedAt: Long, override val sourcePackage: String?,
         val title: String, val artist: String?, val art: Any?, val isPlaying: Boolean, val positionMs: Long, val durationMs: Long,
         override val actions: List<IslandAction> = emptyList(), override val expiresAt: Long? = null,
+        /** Abre la app que está sonando (Spotify, YouTube Music, YouTube…). */
+        val onOpen: (() -> Unit)? = null,
     ) : IslandActivity { override val kind get() = Kind.MEDIA }
 
     data class Charging(

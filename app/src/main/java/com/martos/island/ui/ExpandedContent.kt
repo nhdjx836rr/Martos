@@ -87,7 +87,11 @@ fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boole
 
 @Composable
 private fun MediaExpanded(a: IslandActivity.Media, now: Long, tint: Color, onAction: (() -> Unit) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    // Tocar la carátula o el título abre la app que está sonando.
+    val openApp = a.onOpen?.let { open ->
+        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Abrir") { onAction(open) }
+    } ?: Modifier
+    Row(openApp, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.shadow(14.dp, RoundedCornerShape(14.dp), spotColor = tint)) { AlbumArt(a.art, 60.dp, 14.dp) }
         Column(Modifier.weight(1f)) {
             Text(a.title, style = Title, maxLines = 1, overflow = TextOverflow.Ellipsis)

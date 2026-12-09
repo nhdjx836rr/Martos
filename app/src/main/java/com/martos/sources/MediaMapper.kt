@@ -17,6 +17,7 @@ object MediaMapper {
     fun toActivity(
         pkg: String, title: String?, artist: String?, art: Any?, playbackState: Int,
         positionMs: Long, durationMs: Long, controls: MediaControls, now: Long,
+        onOpen: (() -> Unit)? = null,
     ): IslandActivity? {
         if (title.isNullOrBlank()) return null
         val playing = playbackState in PLAYING
@@ -24,7 +25,7 @@ object MediaMapper {
         return IslandActivity.Media(
             key = "media", updatedAt = now, sourcePackage = pkg,
             title = title, artist = artist, art = art, isPlaying = playing,
-            positionMs = positionMs, durationMs = durationMs,
+            positionMs = positionMs, durationMs = durationMs, onOpen = onOpen,
             actions = listOf(
                 IslandAction("Anterior", ActionIcon.PREV, controls.prev),
                 if (playing) IslandAction("Pausar", ActionIcon.PAUSE, controls.pause) else IslandAction("Reproducir", ActionIcon.PLAY, controls.play),
