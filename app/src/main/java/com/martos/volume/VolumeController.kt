@@ -176,6 +176,7 @@ class VolumeController(
             Ringer.VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
             Ringer.SILENT -> AudioManager.RINGER_MODE_SILENT
         }
+        RingerEcho.lastOwnChangeMs = System.currentTimeMillis()
         val ok = runCatching { audio.ringerMode = mode }.isSuccess
         if (!ok && !nm.isNotificationPolicyAccessGranted) {
             // Android pide el permiso "No molestar" para poner el móvil en silencio.

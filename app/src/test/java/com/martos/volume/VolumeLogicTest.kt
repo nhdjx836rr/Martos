@@ -86,4 +86,16 @@ class VolumeLogicTest {
         assertEquals(100, VolumeLogic.percentAt(x = 0f, y = -5f, width = 40f, height = 200f, vertical = true))
         assertEquals(0, VolumeLogic.percentAt(x = 0f, y = 250f, width = 40f, height = 200f, vertical = true))
     }
+
+    @Test fun a_tap_counts_on_the_real_track_not_on_the_number_or_the_icon() {
+        // Pista de 200 px de alto que empieza 40 px más abajo que la pieza (encima va el número).
+        assertEquals(50, VolumeLogic.percentInTrack(x = 10f, y = 140f, left = 0f, top = 40f, width = 20f, height = 200f, vertical = true))
+        assertEquals(100, VolumeLogic.percentInTrack(x = 10f, y = 20f, left = 0f, top = 40f, width = 20f, height = 200f, vertical = true))
+    }
+
+    @Test fun the_island_skips_the_mode_change_martos_itself_just_made() {
+        assertEquals(true, VolumeLogic.isOwnRingerEcho(nowMs = 10_500, ownChangeMs = 10_000))
+        assertEquals(false, VolumeLogic.isOwnRingerEcho(nowMs = 13_000, ownChangeMs = 10_000))
+        assertEquals(false, VolumeLogic.isOwnRingerEcho(nowMs = 10_500, ownChangeMs = 0))
+    }
 }

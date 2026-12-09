@@ -104,6 +104,10 @@ fun VolumeHud(
     val latestOnPercent by rememberUpdatedState(onPercent)
     val latestPercent by rememberUpdatedState(state.percent)
     val vertical = place == VolumeWindow.Place.SIDE
+    val zones = remember { mutableMapOf<String, Rect>() }
+    // Dónde está la pista de verdad dentro de la pieza: los toques y el arrastre cuentan sobre ella.
+    val track = remember { arrayOfNulls<Rect>(1) }
+    val tm = Modifier.onGloballyPositioned { track[0] = it.boundsInRoot() }
 
     val gestures = Modifier
         .pointerInput(vertical) {
@@ -112,7 +116,12 @@ fun VolumeHud(
                 onLongPress = { state.menuOpen = true; onTouch() },
                 // Un toque pone el volumen justo donde tocas.
                 onTap = { p ->
-                    latestOnPercent(VolumeLogic.percentAt(p.x, p.y, size.width.toFloat(), size.height.toFloat(), vertical))
+                    val piece = zones["bar"]
+                    val t = track[0]
+                    latestOnPercent(
+                        if (piece != null && t != null) VolumeLogic.percentInTrack(piece.left + p.x, piece.top + p.y, t.left, t.top, t.width, t.height, vertical)
+                        else VolumeLogic.percentAt(p.x, p.y, size.width.toFloat(), size.height.toFloat(), vertical),
+                    )
                     onTouch()
                 },
             )
@@ -121,7 +130,8 @@ fun VolumeHud(
             var acc = 0f
             detectDragGestures(onDragStart = { acc = latestPercent.toFloat(); onTouch() }) { change, d ->
                 change.consume()
-                val span = (if (vertical) size.height else size.width).toFloat().coerceAtLeast(1f)
+                val t = track[0]
+                val span = (if (t != null) (if (vertical) t.height else t.width) else (if (vertical) size.height else size.width).toFloat()).coerceAtLeast(1f)
                 acc = (acc + (if (vertical) -d.y else d.x) / span * 100f).coerceIn(0f, 100f)
                 latestOnPercent(acc.toInt())
                 onTouch()
@@ -134,7 +144,6 @@ fun VolumeHud(
         VolumeWindow.Place.TOP -> Alignment.TopCenter
     }
     // Dónde están la barra y el menú: un toque en cualquier otro sitio lo esconde todo.
-    val zones = remember { mutableMapOf<String, Rect>() }
     val latestDismiss by rememberUpdatedState(onDismiss)
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
@@ -171,13 +180,13 @@ fun VolumeHud(
             val bar: @Composable () -> Unit = {
                 Box(gestures.onGloballyPositioned { zones["bar"] = it.boundsInRoot() }) {
                     when (s.volumeStyle) {
-                        VolumeStyle.PILL -> Pill(level, state, s, fg, bg, ink)
-                        VolumeStyle.LINE -> Line(level, state, s, fg, bg, ink, glow = false)
-                        VolumeStyle.NEON -> Line(level, state, s, fg, bg, ink, glow = true)
-                        VolumeStyle.CARD -> CardBar(level, state, s, fg, bg, ink)
-                        VolumeStyle.RING -> Ring(level, state, s, fg, bg, ink)
-                        VolumeStyle.SEG -> Segments(level, state, s, fg, bg, ink)
-                        VolumeStyle.BOTTOM, VolumeStyle.ISLAND -> Horizontal(level, state, s, fg, bg, ink)
+                        VolumeStyle.PILL -> Pill(level, state, s, fg, bg, ink, tm)
+                        VolumeStyle.LINE -> Line(level, state, s, fg, bg, ink, tm, glow = false)
+                        VolumeStyle.NEON -> Line(level, state, s, fg, bg, ink, tm, glow = true)
+                        VolumeStyle.CARD -> CardBar(level, state, s, fg, bg, ink, tm)
+                        VolumeStyle.RING -> Ring(level, state, s, fg, bg, ink, tm)
+                        VolumeStyle.SEG -> Segments(level, state, s, fg, bg, ink, tm)
+                        VolumeStyle.BOTTOM, VolumeStyle.ISLAND -> Horizontal(level, state, s, fg, bg, ink, tm)
                     }
                 }
             }
@@ -188,7 +197,7 @@ fun VolumeHud(
                 val a by animateFloatAsState(if (open) 1f else 0f, tween(180), label = "menu")
                 Box(
                     Modifier
-                        .graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = 0.85f + 0.15f * a }
+                        .graphicsLayer { alpha = a }
                         .onGloballyPositioned { if (open) zones["menu"] = it.boundsInRoot() },
                 ) {
                     RingerMenu(state.ringer, vertical, bg, ink, fg, enabled = open) { onRinger(it); onTouch() }
@@ -215,9 +224,9 @@ fun VolumeHud(
 }
 
 @Composable
-private fun Pill(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+private fun Pill(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, tm: Modifier) {
     val w = (s.volumeThicknessDp * 4).dp.coerceAtLeast(30.dp)
-    Box(Modifier.width(w).height(s.volumeLengthDp.dp).clip(RoundedCornerShape(w / 2)).background(bg)) {
+    Box(tm.width(w).height(s.volumeLengthDp.dp).clip(RoundedCornerShape(w / 2)).background(bg)) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(fg))
         if (s.showPercent) Text("${st.percent}", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), color = if (level > 0.88f) bg else ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         if (s.volumeShowIcon) Glyph(st, if (level > 0.12f) bg else ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(18.dp))
@@ -225,14 +234,14 @@ private fun Pill(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color,
 }
 
 @Composable
-private fun Line(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, glow: Boolean) {
+private fun Line(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, tm: Modifier, glow: Boolean) {
     val t = s.volumeThicknessDp.dp
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Sin porcentaje no se dibuja la burbuja: así no queda un cuadrado vacío.
         if (s.showPercent) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 8.dp, vertical = 4.dp)) {
             Text("${st.percent}", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
-        Canvas(Modifier.width(t + if (glow) 16.dp else 0.dp).height(s.volumeLengthDp.dp)) {
+        Canvas(tm.width(t + if (glow) 16.dp else 0.dp).height(s.volumeLengthDp.dp)) {
             val x = size.width / 2
             val sw = t.toPx()
             val top = sw / 2
@@ -249,13 +258,13 @@ private fun Line(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color,
 }
 
 @Composable
-private fun CardBar(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+private fun CardBar(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, tm: Modifier) {
     Column(
         Modifier.clip(RoundedCornerShape(22.dp)).background(bg).padding(horizontal = 14.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (s.volumeShowIcon) Glyph(st, ink, Modifier.size(20.dp))
-        Box(Modifier.width(s.volumeThicknessDp.dp.coerceAtLeast(6.dp)).height((s.volumeLengthDp - 70).dp).clip(CircleShape).background(ink.copy(alpha = 0.15f))) {
+        Box(tm.width(s.volumeThicknessDp.dp.coerceAtLeast(6.dp)).height((s.volumeLengthDp - 70).dp).clip(CircleShape).background(ink.copy(alpha = 0.15f))) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).clip(CircleShape).background(fg))
         }
         if (s.showPercent) Text("${st.percent}%", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -263,9 +272,9 @@ private fun CardBar(level: Float, st: VolumeHudState, s: IslandSettings, fg: Col
 }
 
 @Composable
-private fun Ring(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+private fun Ring(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, tm: Modifier) {
     Box(Modifier.size(112.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(92.dp)) {
+        Canvas(tm.size(92.dp)) {
             val sw = s.volumeThicknessDp.dp.toPx()
             val inset = sw / 2
             val arcSize = Size(size.width - sw, size.height - sw)
@@ -280,14 +289,14 @@ private fun Ring(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color,
 }
 
 @Composable
-private fun Segments(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+private fun Segments(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, tm: Modifier) {
     val count = 15
     Column(
         Modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (s.showPercent) Text("${st.percent}", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Canvas(Modifier.width((s.volumeThicknessDp * 2 + 8).dp).height((s.volumeLengthDp - 70).dp)) {
+        Canvas(tm.width((s.volumeThicknessDp * 2 + 8).dp).height((s.volumeLengthDp - 70).dp)) {
             val gap = 3.dp.toPx()
             val h = (size.height - gap * (count - 1)) / count
             val lit = (level * count + 0.001f).toInt()
@@ -302,7 +311,7 @@ private fun Segments(level: Float, st: VolumeHudState, s: IslandSettings, fg: Co
 }
 
 @Composable
-private fun Horizontal(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color) {
+private fun Horizontal(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color, bg: Color, ink: Color, tm: Modifier) {
     val island = s.volumeStyle == VolumeStyle.ISLAND
     // Isla: la píldora sale de la cámara y la barra va debajo, así la cámara no tapa nada.
     Column(
@@ -317,7 +326,7 @@ private fun Horizontal(level: Float, st: VolumeHudState, s: IslandSettings, fg: 
         ) {
             val c = if (island) Color.White else ink
             if (s.volumeShowIcon) Glyph(st, c, Modifier.size(18.dp))
-            Box(Modifier.weight(1f).height(s.volumeThicknessDp.dp.coerceAtMost(if (island) 8.dp else 16.dp)).clip(CircleShape).background(c.copy(alpha = 0.18f))) {
+            Box(tm.weight(1f).height(s.volumeThicknessDp.dp.coerceAtMost(if (island) 8.dp else 16.dp)).clip(CircleShape).background(c.copy(alpha = 0.18f))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(level).clip(CircleShape).background(fg))
             }
             if (s.showPercent) Text("${st.percent}", color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

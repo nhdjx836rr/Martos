@@ -35,6 +35,13 @@ object VolumeLogic {
         return Math.round(f.coerceIn(0f, 1f) * 100f)
     }
 
+    /** Igual que [percentAt] pero contando solo la pista: el número o el icono de encima no cuentan. */
+    fun percentInTrack(x: Float, y: Float, left: Float, top: Float, width: Float, height: Float, vertical: Boolean): Int =
+        percentAt(x - left, y - top, width, height, vertical)
+
+    /** El cambio de modo lo acaba de hacer la propia barra (que ya lo enseña): la isla no lo repite. */
+    fun isOwnRingerEcho(nowMs: Long, ownChangeMs: Long): Boolean = ownChangeMs > 0 && nowMs - ownChangeMs in 0..1500
+
     fun percent(level: Int, max: Int): Int = if (max <= 0) 0 else (level * 100 + max / 2) / max
 
     /** Ventanas con margen de sobra: ni la barra, ni el menú, ni el rebote se recortan. */
@@ -56,4 +63,9 @@ object VolumeLogic {
         if (dir < 0 && next >= current) next = current - 1
         return next.coerceIn(0, max)
     }
+}
+
+/** Cuándo cambió la barra de volumen el modo por última vez (para que la isla no salte con el mismo aviso). */
+object RingerEcho {
+    @Volatile var lastOwnChangeMs: Long = 0
 }
