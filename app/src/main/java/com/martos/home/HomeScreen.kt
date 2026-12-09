@@ -1,0 +1,85 @@
+package com.martos.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.martos.permissions.PermissionState
+
+data class PermissionRow(val title: String, val why: String, val granted: Boolean, val onGrant: () -> Unit)
+
+@Composable
+fun HomeScreen(
+    permissions: PermissionState,
+    rows: List<PermissionRow>,
+    islandOn: Boolean,
+    onToggleIsland: (Boolean) -> Unit,
+    onCustomize: () -> Unit,
+    onStopwatch: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Text("Martos", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Text("Tu isla dinámica para el Pixel 9.", style = MaterialTheme.typography.bodyLarge)
+
+        Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Isla activada", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (permissions.canRunIsland) "Se muestra encima de todas las apps."
+                        else "Antes concede \"Mostrar sobre otras apps\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Switch(checked = islandOn, onCheckedChange = onToggleIsland, enabled = permissions.canRunIsland)
+            }
+        }
+
+        Text("Permisos", style = MaterialTheme.typography.titleMedium)
+        rows.forEach { row ->
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (row.granted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
+                ),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.title, style = MaterialTheme.typography.titleSmall)
+                        Text(row.why, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (row.granted) Text("Listo", style = MaterialTheme.typography.labelLarge)
+                    else FilledTonalButton(onClick = row.onGrant) { Text("Conceder") }
+                }
+            }
+        }
+
+        Button(onClick = onCustomize, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Personalizar la isla") }
+        FilledTonalButton(onClick = onStopwatch, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = islandOn) {
+            Text("Iniciar cronómetro en la isla")
+        }
+    }
+}
