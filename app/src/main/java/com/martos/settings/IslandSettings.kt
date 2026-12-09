@@ -43,6 +43,8 @@ data class IslandSettings(
     val volumeLeft: Boolean = false,
     /** Números de porcentaje en la isla y en la barra de volumen. */
     val showPercent: Boolean = true,
+    /** Color del símbolo de la música (el ecualizador). */
+    val mediaColorArgb: Long = 0xFFFFFFFF,
     val volumeShowIcon: Boolean = true,
     val volumeHideMs: Long = 2000,
     /** Pulsaciones para ir de silencio a tope. */
@@ -73,6 +75,10 @@ data class IslandSettings(
             "Océano" to 0xFF0C2B3E, "Bosque" to 0xFF0F2A1D, "Vino" to 0xFF3A1222,
             "Ciruela" to 0xFF2E1438, "Pizarra" to 0xFF1E2630, "Café" to 0xFF2B1D14,
             "Medianoche" to 0xFF0B1030, "Musgo" to 0xFF1F2A12, "Granate" to 0xFF2A0E0E,
+        )
+        val MEDIA_COLORS: List<Pair<String, Long>> = listOf(
+            "Blanco" to 0xFFFFFFFF, "Morado" to 0xFFA99CFF, "Azul" to 0xFF6EA8FF, "Verde" to 0xFF4ADE80,
+            "Naranja" to 0xFFFFB366, "Rosa" to 0xFFFF5C8A, "Cian" to 0xFF22D3EE,
         )
         val VOLUME_COLORS: List<Pair<String, Long>> = listOf(
             "Blanco" to 0xFFFFFFFF, "Lila" to 0xFF8B7CFF, "Azul" to 0xFF4DA3FF, "Verde" to 0xFF3DDC84,

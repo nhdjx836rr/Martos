@@ -43,10 +43,23 @@ object IslandIcons {
     val Vibrate = stroke("vibrate", "M8 4h8v16H8z", "M4 8v8", "M20 8v8")
     val Headphones = stroke("headphones", "M3 18v-6a9 9 0 0 1 18 0v6", "M21 19a2 2 0 0 1-2 2h-1v-6h3z", "M3 19a2 2 0 0 0 2 2h1v-6H3z")
 
-    val Play = fill("play", "M8 4v16l12-8z")
-    val Pause = fill("pause", "M7 4h3.5v16H7z", "M13.5 4H17v16h-3.5z")
-    val Prev = fill("prev", "M6 5h2v14H6z", "M20 5v14L9 12z")
-    val Next = fill("next", "M16 5h2v14h-2z", "M4 5v14l11-7z")
+    // Iconos de música redondeados y gruesos.
+    val Play = fill("play", "M7 5.4v13.2a1.6 1.6 0 0 0 2.4 1.4l10.6-6.6a1.6 1.6 0 0 0 0-2.8L9.4 4A1.6 1.6 0 0 0 7 5.4z")
+    val Pause = fill(
+        "pause",
+        "M6.8 4h2.9A1.8 1.8 0 0 1 11.5 5.8v12.4a1.8 1.8 0 0 1-1.8 1.8H6.8A1.8 1.8 0 0 1 5 18.2V5.8A1.8 1.8 0 0 1 6.8 4z",
+        "M14.3 4h2.9A1.8 1.8 0 0 1 19 5.8v12.4a1.8 1.8 0 0 1-1.8 1.8h-2.9a1.8 1.8 0 0 1-1.8-1.8V5.8A1.8 1.8 0 0 1 14.3 4z",
+    )
+    val Next = fill(
+        "next",
+        "M2.5 7.3v9.4a1.3 1.3 0 0 0 2 1.1l6.9-4.7a1.3 1.3 0 0 0 0-2.2L4.5 6.2a1.3 1.3 0 0 0-2 1.1z",
+        "M11.8 7.3v9.4a1.3 1.3 0 0 0 2 1.1l6.9-4.7a1.3 1.3 0 0 0 0-2.2l-6.9-4.7a1.3 1.3 0 0 0-2 1.1z",
+    )
+    val Prev = fill(
+        "prev",
+        "M21.5 7.3v9.4a1.3 1.3 0 0 1-2 1.1l-6.9-4.7a1.3 1.3 0 0 1 0-2.2l6.9-4.7a1.3 1.3 0 0 1 2 1.1z",
+        "M12.2 7.3v9.4a1.3 1.3 0 0 1-2 1.1l-6.9-4.7a1.3 1.3 0 0 1 0-2.2l6.9-4.7a1.3 1.3 0 0 1 2 1.1z",
+    )
     val Reset = stroke("reset", "M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5")
     val Close = stroke("close", "M6 6l12 12", "M18 6 6 18", width = 2.6f)
     val Snooze = stroke("snooze", "M4 4h6l-6 8h6", "M14 12h6l-6 8h6")

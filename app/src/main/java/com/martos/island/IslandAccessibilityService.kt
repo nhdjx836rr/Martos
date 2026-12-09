@@ -211,7 +211,7 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 }
 
-/** Alto de la ventana de dibujo: cabe la isla más alta (música, 194 dp) con margen. */
+/** Alto de la ventana de dibujo: cabe la isla más alta (música, 210 dp) con margen. */
 private const val DRAW_HEIGHT_DP = 220
 
 /** Una fuente de eventos que el servicio arranca y para. */

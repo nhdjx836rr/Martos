@@ -37,4 +37,9 @@ class IslandSettingsTest {
         assertEquals(true, IslandSettings().alwaysVisible)
     }
 
+
+    @Test fun music_symbol_is_white_by_default_and_the_old_purple_can_still_be_chosen() {
+        org.junit.Assert.assertEquals(0xFFFFFFFF, IslandSettings().mediaColorArgb)
+        org.junit.Assert.assertEquals(true, IslandSettings.MEDIA_COLORS.any { it.second == 0xFFA99CFF })
+    }
 }

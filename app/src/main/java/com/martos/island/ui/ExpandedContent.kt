@@ -55,7 +55,7 @@ private val Small = TextStyle(color = Dim, fontSize = 13.sp)
 
 /** Alto de la isla expandida para cada tipo (dp), como en la maqueta. */
 fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
-    Kind.MEDIA -> 194; Kind.TIMER -> 124; Kind.CALL -> 112; Kind.ALARM -> 112; Kind.NAVIGATION -> 112
+    Kind.MEDIA -> 210; Kind.TIMER -> 124; Kind.CALL -> 112; Kind.ALARM -> 112; Kind.NAVIGATION -> 112
     Kind.CHARGING -> 112; Kind.DOWNLOAD -> 112; Kind.RECORDING -> 104; Kind.NOTIFICATION -> 112
     Kind.SYSTEM -> if (a is IslandActivity.SystemState && a.onLevel != null) 150 else 96
 }
@@ -65,13 +65,13 @@ fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
  * [onAction] envuelve cada botón: ejecuta la acción, reinicia el auto-contraer y vibra.
  */
 @Composable
-fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boolean = true, onAction: (() -> Unit) -> Unit) {
+fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boolean = true, mediaColor: Color = Color.White, onAction: (() -> Unit) -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = topPad, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (a) {
-            is IslandActivity.Media -> MediaExpanded(a, now, onAction)
+            is IslandActivity.Media -> MediaExpanded(a, now, mediaColor, onAction)
             is IslandActivity.Charging -> ChargingExpanded(a, showPercent)
             is IslandActivity.Timer -> TimerExpanded(a, now, onAction)
             is IslandActivity.Call -> CallExpanded(a, now, onAction)
@@ -86,14 +86,14 @@ fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boole
 }
 
 @Composable
-private fun MediaExpanded(a: IslandActivity.Media, now: Long, onAction: (() -> Unit) -> Unit) {
+private fun MediaExpanded(a: IslandActivity.Media, now: Long, tint: Color, onAction: (() -> Unit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.shadow(14.dp, RoundedCornerShape(14.dp), spotColor = Color(0xFF7C6CFF))) { AlbumArt(a.art, 60.dp, 14.dp) }
+        Box(Modifier.shadow(14.dp, RoundedCornerShape(14.dp), spotColor = tint)) { AlbumArt(a.art, 60.dp, 14.dp) }
         Column(Modifier.weight(1f)) {
             Text(a.title, style = Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(a.artist ?: "", style = Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Equalizer(a.isPlaying, a.kind.tint(), 18.dp, bars = 3)
+        Equalizer(a.isPlaying, tint, 18.dp, bars = 3)
     }
     val pos = IslandFormat.mediaPosition(a, now)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -101,10 +101,15 @@ private fun MediaExpanded(a: IslandActivity.Media, now: Long, onAction: (() -> U
         ProgressBar(if (a.durationMs > 0) pos.toFloat() / a.durationMs else 0f, Color.White, Modifier.weight(1f))
         Text(IslandFormat.clock(a.durationMs, false).trimStart('0'), style = Small.copy(fontSize = 11.sp))
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally)) {
+    // Botones gorditos: pausa grande en blanco, anterior y siguiente en cristal.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         a.actions.forEach { act ->
             val main = act.icon == ActionIcon.PLAY || act.icon == ActionIcon.PAUSE
-            RoundButton(IslandIcons.forAction(act.icon), act.label, if (main) Color.White else Color.Transparent, if (main) Color.Black else Color.White) { onAction(act.run) }
+            RoundButton(
+                IslandIcons.forAction(act.icon), act.label,
+                if (main) Color.White else Color.White.copy(alpha = 0.14f), if (main) Color.Black else Color.White,
+                size = if (main) 58.dp else 48.dp, iconScale = if (main) 0.5f else 0.5f,
+            ) { onAction(act.run) }
         }
     }
 }
@@ -256,7 +261,7 @@ fun ProgressBar(progress: Float, color: Color, modifier: Modifier) {
 }
 
 @Composable
-fun RoundButton(icon: ImageVector, label: String, bg: Color, fg: Color, size: Dp = 44.dp, rotate: Float = 0f, onClick: () -> Unit) {
+fun RoundButton(icon: ImageVector, label: String, bg: Color, fg: Color, size: Dp = 44.dp, rotate: Float = 0f, iconScale: Float = 0.42f, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     Box(
@@ -264,7 +269,7 @@ fun RoundButton(icon: ImageVector, label: String, bg: Color, fg: Color, size: Dp
             .clickable(interactionSource = src, indication = null, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = fg, modifier = Modifier.size(size * 0.42f).rotate(rotate))
+        Icon(icon, label, tint = fg, modifier = Modifier.size(size * iconScale).rotate(rotate))
     }
 }
 

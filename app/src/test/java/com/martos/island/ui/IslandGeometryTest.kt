@@ -13,8 +13,8 @@ class IslandGeometryTest {
         assertEquals(s.compactWidthDp() to s.heightDp, IslandGeometry.size(Mode.COMPACT, media, s, screenWidthDp = 412))
     }
 
-    @Test fun expanded_music_fills_the_width_and_is_194_tall() {
-        assertEquals(382 to 194, IslandGeometry.size(Mode.EXPANDED, media, s, screenWidthDp = 412))
+    @Test fun expanded_music_fills_the_width_and_is_210_tall_for_the_big_buttons() {
+        assertEquals(382 to 210, IslandGeometry.size(Mode.EXPANDED, media, s, screenWidthDp = 412))
     }
 
     @Test fun idle_is_the_resting_pill() {

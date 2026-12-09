@@ -89,6 +89,18 @@ fun SettingsScreen(
                     )
                 }
             }
+            Text("Color del símbolo de la música", style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                IslandSettings.MEDIA_COLORS.forEach { (name, argb) ->
+                    val on = settings.mediaColorArgb == argb
+                    Box(
+                        Modifier.size(36.dp).background(Color(argb), CircleShape)
+                            .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.12f), CircleShape)
+                            .clickable(onClickLabel = name) { onChange { it.copy(mediaColorArgb = argb) } }
+                            .semantics { contentDescription = name },
+                    )
+                }
+            }
             SwitchRow("Mostrar porcentajes (isla y volumen)", settings.showPercent) { v -> onChange { it.copy(showPercent = v) } }
             SwitchRow("Siempre visible (apagado: se esconde en la cámara si no hay nada)", settings.alwaysVisible) { v -> onChange { it.copy(alwaysVisible = v) } }
             SwitchRow("Colores de tu fondo (Material You)", settings.useMaterialYou) { v -> onChange { it.copy(useMaterialYou = v) } }

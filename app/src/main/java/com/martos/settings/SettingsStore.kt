@@ -64,6 +64,7 @@ class SettingsStore(context: Context) {
         val volIcon = booleanPreferencesKey("vol_icon")
         val volHide = longPreferencesKey("vol_hide")
         val volPresses = intPreferencesKey("vol_presses")
+        val mediaColor = longPreferencesKey("media_color")
     }
 
     private fun Preferences.toSettings(): IslandSettings {
@@ -99,6 +100,7 @@ class SettingsStore(context: Context) {
             volumeShowIcon = this[K.volIcon] ?: d.volumeShowIcon,
             volumeHideMs = this[K.volHide] ?: d.volumeHideMs,
             volumePresses = this[K.volPresses] ?: d.volumePresses,
+            mediaColorArgb = this[K.mediaColor] ?: d.mediaColorArgb,
         )
     }
 
@@ -114,5 +116,6 @@ class SettingsStore(context: Context) {
         this[K.volDark] = s.volumeDarkBg; this[K.volThick] = s.volumeThicknessDp; this[K.volLen] = s.volumeLengthDp
         this[K.volLeft] = s.volumeLeft; this[K.volPct] = s.showPercent; this[K.volIcon] = s.volumeShowIcon; this[K.volHide] = s.volumeHideMs
         this[K.volPresses] = s.volumePresses
+        this[K.mediaColor] = s.mediaColorArgb
     }
 }

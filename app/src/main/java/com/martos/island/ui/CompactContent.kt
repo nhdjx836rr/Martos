@@ -47,10 +47,10 @@ private val Tabular = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontW
 
 /** Isla compacta: icono o carátula a la izquierda, dato clave a la derecha. La cámara queda en medio. */
 @Composable
-fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int, showPercent: Boolean = true) {
+fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int, showPercent: Boolean = true, mediaColor: Color = Color.White) {
     // Izquierda | hueco de la cámara | derecha: nada queda tapado por la cámara.
     Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        val tint = a.kind.tint()
+        val tint = if (a is IslandActivity.Media) mediaColor else a.kind.tint()
         Box(Modifier.width(sideDp.dp).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
             when (a) {
                 is IslandActivity.Media -> AlbumArt(a.art, (heightDp - 12).dp, corner = 5.dp)

@@ -49,7 +49,7 @@ fun LivePreview(settings: IslandSettings) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Tamaño fijo, como la ventana real: nada de la pantalla salta al abrirse o cerrarse la isla.
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(28.dp)).background(Color.White).padding(top = 6.dp),
+            Modifier.fillMaxWidth().height(264.dp).clip(RoundedCornerShape(28.dp)).background(Color.White).padding(top = 6.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
             IslandHost(
