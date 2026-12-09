@@ -114,6 +114,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         permissions = PermissionState.read(this)
         crash = CrashLog.read(this)
+        // Tras actualizar la app, Android a veces deja el lector de notificaciones desconectado: lo reengancha.
+        if (permissions.notificationListener) runCatching {
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(this, com.martos.sources.IslandNotificationListener::class.java),
+            )
+        }
         dnd = dndGranted()
         typesDone = prompts.getBoolean("types_done", false)
         dndAsked = prompts.getBoolean("dnd_asked", false)

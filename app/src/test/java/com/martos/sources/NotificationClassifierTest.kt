@@ -146,4 +146,33 @@ class NotificationClassifierTest {
         assertEquals(2_000L, a.since)
     }
 
+
+    @Test fun a_running_clock_notice_shows_even_when_its_time_cannot_be_read() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "Cronómetro", text = null)) as IslandActivity.Timer
+        assertEquals("Cronómetro", a.label)
+        assertEquals(500L, a.baseElapsed) // cuenta desde que apareció el aviso
+    }
+
+    @Test fun a_clock_timer_with_alarm_category_and_a_countdown_is_a_timer_not_an_alarm() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, category = "alarm", ongoing = true, chrono = true, countDown = true, title = "Temporizador"))
+        assertTrue(a is IslandActivity.Timer)
+    }
+
+    @Test fun stopwatch_category_from_any_app_is_a_timer() {
+        val a = classify(n(pkg = "com.otra.reloj", category = "stopwatch", ongoing = true, chrono = true, title = "Cronómetro"))
+        assertTrue(a is IslandActivity.Timer)
+    }
+
+    @Test fun a_ringing_clock_alarm_is_still_an_alarm() {
+        assertTrue(classify(n(pkg = NotificationClassifier.DESKCLOCK, category = "alarm", ongoing = true, title = "07:30")) is IslandActivity.Alarm)
+    }
+
+    @Test fun a_ringing_alarm_whose_title_is_a_time_is_not_read_as_a_timer() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, category = "alarm", ongoing = true, title = "07:30").copy(visibleElapsedMs = 27_000_000))
+        assertTrue(a is IslandActivity.Alarm)
+    }
+
+    @Test fun a_snoozed_alarm_notice_is_not_shown_as_a_stopwatch() {
+        assertNull(classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "Alarma pospuesta", text = "Hasta las 7:40").copy(visibleElapsedMs = 460_000)))
+    }
 }

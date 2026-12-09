@@ -23,6 +23,25 @@ object NotificationClassifier {
                 ongoingSince = if (n.usesChronometer) n.whenMs else null,
                 actions = callActions(n),
             )
+            // El temporizador del Reloj puede venir con categoría "alarm": si lleva tiempo, es temporizador.
+            isClock(n) && cat != "alarm" && !mentionsAlarm(n) && !n.usesChronometer && n.customChronoStart == null && n.visibleElapsedMs != null -> {
+                val words = (n.title.orEmpty() + " " + n.text.orEmpty()).lowercase()
+                val down = "temporizador" in words || "timer" in words
+                IslandActivity.Timer(
+                    key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
+                    label = if (down) "Temporizador" else "Cronómetro",
+                    baseElapsed = if (down) now + n.visibleElapsedMs else now - n.visibleElapsedMs,
+                    countDown = down, running = true, own = false,
+                )
+            }
+            isClock(n) && (n.usesChronometer || n.customChronoStart != null) -> {
+                val down = if (n.customChronoStart != null) n.customChronoCountDown else n.chronometerCountDown
+                IslandActivity.Timer(
+                    key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
+                    label = n.title ?: if (down) "Temporizador" else "Cronómetro",
+                    baseElapsed = n.customChronoStart ?: n.whenMs, countDown = down, running = true, own = false,
+                )
+            }
             cat == "alarm" -> IslandActivity.Alarm(
                 key = "alarm", updatedAt = now, sourcePackage = n.pkg, label = n.title ?: "Alarma",
                 actions = mapActions(n) { l ->
@@ -33,24 +52,12 @@ object NotificationClassifier {
                     }
                 },
             )
-            n.pkg == DESKCLOCK && !n.usesChronometer && n.customChronoStart == null && n.visibleElapsedMs != null -> {
-                val words = (n.title.orEmpty() + " " + n.text.orEmpty()).lowercase()
-                val down = "temporizador" in words || "timer" in words
-                IslandActivity.Timer(
-                    key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
-                    label = if (down) "Temporizador" else "Cronómetro",
-                    baseElapsed = if (down) now + n.visibleElapsedMs else now - n.visibleElapsedMs,
-                    countDown = down, running = true, own = false,
-                )
-            }
-            n.pkg == DESKCLOCK && (n.usesChronometer || n.customChronoStart != null) -> {
-                val down = if (n.customChronoStart != null) n.customChronoCountDown else n.chronometerCountDown
-                IslandActivity.Timer(
-                    key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
-                    label = n.title ?: if (down) "Temporizador" else "Cronómetro",
-                    baseElapsed = n.customChronoStart ?: n.whenMs, countDown = down, running = true, own = false,
-                )
-            }
+            // Aviso fijo del Reloj del que no sabemos leer el tiempo: mejor que nada, cuenta desde que apareció.
+            n.pkg == DESKCLOCK && n.ongoing && !mentionsAlarm(n) -> IslandActivity.Timer(
+                key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
+                label = n.title?.takeIf { it.isNotBlank() } ?: "Reloj",
+                baseElapsed = n.postedAt, countDown = false, running = true, own = false,
+            )
             cat == "navigation" || (n.pkg == MAPS && n.ongoing) -> IslandActivity.Navigation(
                 key = "nav", updatedAt = now, sourcePackage = n.pkg,
                 instruction = n.title ?: "Navegando", distance = n.text,
@@ -70,6 +77,12 @@ object NotificationClassifier {
             else -> null
         }
     }
+
+    /** Reloj de Google, o cualquier app que marque su aviso como cronómetro. */
+    private fun isClock(n: NotifInfo) = n.pkg == DESKCLOCK || n.category == "stopwatch"
+
+    /** "Alarma pospuesta", "Próxima alarma"...: avisos del Reloj que no son cronómetro ni temporizador. */
+    private fun mentionsAlarm(n: NotifInfo) = "alarm" in (n.title.orEmpty() + " " + n.text.orEmpty()).lowercase()
 
     /** Grabadora de Google o grabación de pantalla (con o sin cronómetro en el aviso). */
     private fun isRecording(n: NotifInfo): Boolean {
