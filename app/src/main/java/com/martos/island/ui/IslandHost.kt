@@ -89,6 +89,8 @@ fun IslandHost(
     // Reloj para cronómetros, llamadas, grabación y progreso de música.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val needsTicker = shown.primary?.kind in setOf(Kind.TIMER, Kind.CALL, Kind.RECORDING, Kind.MEDIA)
+    // Al cambiar de actividad el reloj se pone al día en el mismo frame, sin esperar al siguiente tic.
+    if (shown.primary?.updatedAt?.let { it > now } == true) now = System.currentTimeMillis()
     LaunchedEffect(needsTicker) { while (needsTicker) { now = System.currentTimeMillis(); delay(100) } }
 
     // Geometría (dp)

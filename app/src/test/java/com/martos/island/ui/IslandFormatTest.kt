@@ -36,4 +36,14 @@ class IslandFormatTest {
         assertEquals(12_000, IslandFormat.mediaPosition(m, now = 99_000))
         assertEquals(10_000, IslandFormat.mediaPosition(m.copy(isPlaying = false), now = 99_000))
     }
+
+    @Test fun timer_just_started_with_stale_clock_is_zero_not_negative() {
+        val t = IslandActivity.Timer("own_timer", 0, null, "Cronómetro", baseElapsed = 10_000, countDown = false, running = true, own = true)
+        assertEquals(0L, IslandFormat.timerMillis(t, now = 9_800))
+    }
+
+    @Test fun finished_countdown_is_zero_not_negative() {
+        val t = IslandActivity.Timer("clock", 0, null, "Temporizador", baseElapsed = 10_000, countDown = true, running = true, own = false)
+        assertEquals(0L, IslandFormat.timerMillis(t, now = 12_000))
+    }
 }
