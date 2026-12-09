@@ -2,7 +2,9 @@ package com.martos.settings
 
 import com.martos.island.model.Kind
 
-enum class AnimStyle(val label: String) { SPRING("Resorte"), SMOOTH("Suave"), SNAPPY("Rápida") }
+enum class AnimStyle(val label: String) {
+    SPRING("Resorte"), SMOOTH("Suave"), SNAPPY("Rápida"), ELASTIC("Elástica"), GENTLE("Lenta"), JELLY("Gelatina"),
+}
 
 /** Todo lo que se puede personalizar de la isla. Los valores de fábrica salen de la maqueta validada. */
 data class IslandSettings(
@@ -25,6 +27,8 @@ data class IslandSettings(
     val hideInFullscreen: Boolean = true,
     /** Interruptor "Isla activada" de la app. */
     val enabled: Boolean = true,
+    /** Encendido: la píldora se ve siempre. Apagado: en reposo se esconde dentro de la cámara. */
+    val alwaysVisible: Boolean = true,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),

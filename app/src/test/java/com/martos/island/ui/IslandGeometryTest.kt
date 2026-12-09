@@ -24,4 +24,13 @@ class IslandGeometryTest {
     @Test fun bounce_floor_is_a_circle_as_tall_as_the_island_so_the_camera_stays_covered() {
         assertEquals(s.heightDp to s.heightDp, IslandGeometry.floor(s))
     }
+
+    @Test fun not_always_visible_hides_the_resting_pill_into_the_camera() {
+        val off = s.copy(alwaysVisible = false)
+        assertEquals(IslandGeometry.floor(off), IslandGeometry.size(Mode.IDLE, null, off, screenWidthDp = 412))
+        assertEquals(true, IslandGeometry.hiddenAtRest(off, Mode.IDLE))
+        assertEquals(false, IslandGeometry.hiddenAtRest(off, Mode.COMPACT))
+        assertEquals(false, IslandGeometry.hiddenAtRest(s, Mode.IDLE))
+    }
+
 }

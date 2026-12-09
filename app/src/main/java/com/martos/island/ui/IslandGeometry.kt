@@ -8,8 +8,12 @@ object IslandGeometry {
     fun size(mode: Mode, a: IslandActivity?, s: IslandSettings, screenWidthDp: Int): Pair<Int, Int> = when {
         mode == Mode.EXPANDED && a != null -> (screenWidthDp - 30) to expandedHeightDp(a)
         mode == Mode.COMPACT -> s.compactWidthDp() to s.heightDp
+        mode == Mode.IDLE && !s.alwaysVisible -> floor(s)
         else -> s.widthDp to s.heightDp
     }
+
+    /** En reposo y sin "Siempre visible": la isla se mete en la cámara y desaparece. */
+    fun hiddenAtRest(s: IslandSettings, mode: Mode): Boolean = !s.alwaysVisible && mode == Mode.IDLE
 
     /** Lo más pequeña que puede quedar durante el rebote: un círculo de su altura, que tapa la cámara. */
     fun floor(s: IslandSettings): Pair<Int, Int> = s.heightDp to s.heightDp

@@ -206,13 +206,10 @@ private fun RecordingExpanded(a: IslandActivity.Recording, now: Long) {
 @Composable
 private fun NotificationExpanded(a: IslandActivity.Notification, onAction: (() -> Unit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B8A5E)), contentAlignment = Alignment.Center) {
-            Icon(IslandIcons.Message, null, tint = Color.White, modifier = Modifier.size(22.dp))
-        }
+        AppIcon(a.appIcon, 44.dp)
         Column(Modifier.weight(1f)) {
-            Text("${a.appName} · ahora", style = Small.copy(fontSize = 12.sp), maxLines = 1)
-            Text(a.title, style = Title.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (a.text.isNotBlank()) Text(a.text, style = Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${a.appName} · ${a.title}", style = Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(a.text.ifBlank { a.title }, style = Title.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         a.onOpen?.let { open -> PillButton("Abrir") { onAction(open) } }
     }

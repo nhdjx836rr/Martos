@@ -52,6 +52,7 @@ class SettingsStore(context: Context) {
         val haptics = booleanPreferencesKey("haptics")
         val hideFs = booleanPreferencesKey("hide_fullscreen")
         val enabled = booleanPreferencesKey("enabled")
+        val alwaysVisible = booleanPreferencesKey("always_visible")
     }
 
     private fun Preferences.toSettings(): IslandSettings {
@@ -75,6 +76,7 @@ class SettingsStore(context: Context) {
             haptics = this[K.haptics] ?: d.haptics,
             hideInFullscreen = this[K.hideFs] ?: d.hideInFullscreen,
             enabled = this[K.enabled] ?: d.enabled,
+            alwaysVisible = this[K.alwaysVisible] ?: d.alwaysVisible,
         )
     }
 
@@ -85,6 +87,6 @@ class SettingsStore(context: Context) {
         this[K.glow] = s.glow; this[K.glowColor] = s.glowColorArgb; this[K.materialYou] = s.useMaterialYou
         this[K.kinds] = s.enabledKinds.map { it.name }.toSet(); this[K.blocked] = s.blockedPackages
         this[K.speed] = s.animSpeed; this[K.style] = s.animStyle.name; this[K.collapse] = s.collapseAfterMs
-        this[K.haptics] = s.haptics; this[K.hideFs] = s.hideInFullscreen; this[K.enabled] = s.enabled
+        this[K.haptics] = s.haptics; this[K.hideFs] = s.hideInFullscreen; this[K.enabled] = s.enabled; this[K.alwaysVisible] = s.alwaysVisible
     }
 }

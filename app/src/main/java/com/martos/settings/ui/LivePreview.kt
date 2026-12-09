@@ -6,7 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -46,11 +47,15 @@ fun LivePreview(settings: IslandSettings) {
     )
     val charge = IslandActivity.Charging("charging", now, null, percent = 78, charging = true, minutesToFull = 42, event = null)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 230.dp).clip(RoundedCornerShape(28.dp)).background(Color.White).padding(top = 10.dp),
+        // Tamaño fijo, como la ventana real: nada de la pantalla salta al abrirse o cerrarse la isla.
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(28.dp)).background(Color.White).padding(top = 6.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
-            IslandHost(state = IslandState(media, if (two) charge else null), settings = settings)
+            IslandHost(
+                state = IslandState(media, if (two) charge else null), settings = settings,
+                fillWindow = true, widthDp = maxWidth.value.toInt(),
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = two, onClick = { two = !two }, label = { Text("Dos a la vez") })

@@ -1,6 +1,7 @@
 package com.martos.sources
 
 import android.app.Notification
+import androidx.core.graphics.drawable.toBitmap
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -93,6 +94,16 @@ class IslandNotificationListener : NotificationListenerService() {
         }
     }
 
+    private val icons = HashMap<String, android.graphics.Bitmap?>()
+
+    /** Icono de la app, guardado para no cargarlo en cada mensaje. */
+    private fun iconOf(pkg: String): android.graphics.Bitmap? = icons.getOrPut(pkg) {
+        runCatching<android.graphics.Bitmap> {
+            val px = (44 * resources.displayMetrics.density).toInt()
+            packageManager.getApplicationIcon(pkg).toBitmap(px, px)
+        }.getOrNull()
+    }
+
     private fun StatusBarNotification.toInfo(n: Notification, fromSweep: Boolean, silentUpdate: Boolean): NotifInfo {
         val e = n.extras
         val appName = runCatching {
@@ -121,6 +132,7 @@ class IslandNotificationListener : NotificationListenerService() {
             importance = importanceOf(key),
             silentUpdate = silentUpdate,
             fromSweep = fromSweep,
+            appIcon = iconOf(packageName),
         )
     }
 }

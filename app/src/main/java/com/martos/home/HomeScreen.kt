@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.martos.permissions.PermissionState
 
 data class PermissionRow(val title: String, val why: String, val granted: Boolean, val onGrant: () -> Unit)
@@ -38,6 +39,9 @@ fun HomeScreen(
     onRestricted: () -> Unit,
     diagnostics: List<String>,
     onTestIsland: () -> Unit,
+    crash: String? = null,
+    onCopyCrash: () -> Unit = {},
+    onClearCrash: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -94,6 +98,19 @@ fun HomeScreen(
             }
         }
 
+        if (crash != null) {
+            Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("La isla se cerró por un fallo", style = MaterialTheme.typography.titleSmall)
+                    Text("Pulsa Copiar y pégaselo a Claude, o hazle una captura.", style = MaterialTheme.typography.bodySmall)
+                    Text(crash, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 10.sp), maxLines = 18)
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onCopyCrash) { Text("Copiar") }
+                        androidx.compose.material3.OutlinedButton(onClick = onClearCrash) { Text("Borrar") }
+                    }
+                }
+            }
+        }
         FilledTonalButton(onClick = onTestIsland, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Probar la isla") }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

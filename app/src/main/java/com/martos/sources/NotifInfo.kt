@@ -24,4 +24,6 @@ data class NotifInfo(
     val silentUpdate: Boolean = false,
     /** Ya estaba ahí cuando el listener se conectó: no es nueva. */
     val fromSweep: Boolean = false,
+    /** Icono de la app (Bitmap en Android). */
+    val appIcon: Any? = null,
 )

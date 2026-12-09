@@ -81,6 +81,8 @@ fun IslandHost(
     hidden: Boolean = false,
     /** En la ventana real: ocupa todo el ancho y avisa del tamaño que necesita para los toques. */
     fillWindow: Boolean = false,
+    /** Ancho disponible (dp). En la vista previa es el de la tarjeta, no el de la pantalla. */
+    widthDp: Int? = null,
     onTouchFrame: (androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp) -> Unit = { _, _ -> },
     ui: IslandUiState = remember { IslandUiState(System::currentTimeMillis) },
 ) {
@@ -109,7 +111,7 @@ fun IslandHost(
     LaunchedEffect(needsTicker, tickMs) { while (needsTicker) { now = System.currentTimeMillis(); delay(tickMs) } }
 
     // Geometría (dp)
-    val screenW = LocalConfiguration.current.screenWidthDp
+    val screenW = widthDp ?: LocalConfiguration.current.screenWidthDp
     val primary = shown.primary
     val h = settings.heightDp
     val (targetW, targetH) = IslandGeometry.size(mode, primary, settings, screenW)
@@ -121,7 +123,13 @@ fun IslandHost(
     val w = animateIslandDp(targetW.dp, settings, floor = floorW.dp)
     val hh = animateIslandDp(targetH.dp, settings, floor = floorH.dp)
     val r by animateDpAsState(targetR.dp, spec, label = "r")
-    val hideAlpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "hide")
+    val atRest = IslandGeometry.hiddenAtRest(settings, mode)
+    // Sin "Siempre visible", primero se mete en la cámara y luego se desvanece.
+    val hideAlpha by animateFloatAsState(
+        if (hidden || atRest) 0f else 1f,
+        if (atRest) tween(220, delayMillis = 180) else tween(160),
+        label = "hide",
+    )
 
     // Animación de intercambio (maqueta validada)
     val content = remember { Animatable(1f) }      // 1 = visible
@@ -129,6 +137,16 @@ fun IslandHost(
     val sy = remember { Animatable(1f) }
     val bubble = remember { Animatable(1f) }       // 1 = fuera, en su sitio
     var enterFromRight by remember { mutableStateOf(false) }
+
+    // Gelatina: se aplasta y estira cada vez que se abre o se cierra.
+    var lastMode by remember { mutableStateOf(mode) }
+    LaunchedEffect(mode) {
+        val changed = lastMode != mode
+        lastMode = mode
+        if (!changed || !squishesOnResize(settings.animStyle) || phase != SwapPhase.NONE) return@LaunchedEffect
+        launch { sx.animateTo(1f, keyframes { durationMillis = 560; 1f at 0; 0.9f at 140; 1.06f at 300; 0.98f at 440; 1f at 560 }) }
+        sy.animateTo(1f, keyframes { durationMillis = 560; 1f at 0; 1.12f at 140; 0.94f at 300; 1.02f at 440; 1f at 560 })
+    }
 
     fun swap() {
         if (phase != SwapPhase.NONE) return

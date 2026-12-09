@@ -54,6 +54,8 @@ fun CompactContent(a: IslandActivity, heightDp: Int, now: Long) {
         val tint = a.kind.tint()
         if (a is IslandActivity.Media) {
             AlbumArt(a.art, (heightDp - 12).dp, corner = 5.dp)
+        } else if (a is IslandActivity.Notification) {
+            AppIcon(a.appIcon, (heightDp - 10).dp)
         } else {
             Icon(leadingIcon(a), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
         }
@@ -79,9 +81,22 @@ fun compactText(a: IslandActivity, now: Long): String = when (a) {
     is IslandActivity.Navigation -> a.distance ?: "Ruta"
     is IslandActivity.Download -> a.progress?.let { "${(it * 100).toInt()}%" } ?: "…"
     is IslandActivity.Recording -> IslandFormat.clock(now - a.since, tenths = false)
-    is IslandActivity.Notification -> "Nuevo"
+    is IslandActivity.Notification -> a.title
     is IslandActivity.SystemState -> a.label
     is IslandActivity.Media -> a.title
+}
+
+/** Icono de la app que manda el mensaje; si no lo hay, un bocadillo verde. */
+@Composable
+fun AppIcon(icon: Any?, size: Dp) {
+    val bmp = icon as? Bitmap
+    if (bmp != null) {
+        Image(bmp.asImageBitmap(), null, Modifier.size(size).clip(RoundedCornerShape(size * 0.27f)))
+    } else {
+        Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.27f)).background(Color(0xFF2B8A5E)), contentAlignment = Alignment.Center) {
+            Icon(IslandIcons.Message, null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+        }
+    }
 }
 
 /** Carátula real si la hay; si no, un disco de colores como en la maqueta. */

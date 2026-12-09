@@ -9,7 +9,7 @@ object NotificationClassifier {
     const val DESKCLOCK = "com.google.android.deskclock"
     const val MAPS = "com.google.android.apps.maps"
     const val SYSTEMUI = "com.android.systemui"
-    const val MESSAGE_MS = 5_000L
+    const val MESSAGE_MS = 3_500L
 
     fun classify(n: NotifInfo, blocked: Set<String>, now: Long): IslandActivity? {
         if (n.pkg in blocked) return null
@@ -50,7 +50,7 @@ object NotificationClassifier {
             )
             !n.ongoing && n.title != null && n.importance >= 3 && !n.silentUpdate && !n.fromSweep -> IslandActivity.Notification(
                 key = "notif", updatedAt = now, expiresAt = now + MESSAGE_MS, sourcePackage = n.pkg,
-                appName = n.appName, title = n.title, text = n.text ?: "", onOpen = n.onOpen,
+                appName = n.appName, title = n.title, text = n.text ?: "", onOpen = n.onOpen, appIcon = n.appIcon,
             )
             else -> null
         }

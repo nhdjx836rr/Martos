@@ -89,6 +89,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            SwitchRow("Siempre visible (apagado: se esconde en la cámara si no hay nada)", settings.alwaysVisible) { v -> onChange { it.copy(alwaysVisible = v) } }
             SwitchRow("Colores de tu fondo (Material You)", settings.useMaterialYou) { v -> onChange { it.copy(useMaterialYou = v) } }
             SliderRowF("Opacidad", settings.alpha, 0.2f..1f) { v -> onChange { it.copy(alpha = v) } }
             SwitchRow("Borde brillante", settings.glow) { v -> onChange { it.copy(glow = v) } }

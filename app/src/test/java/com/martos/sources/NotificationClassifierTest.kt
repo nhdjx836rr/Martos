@@ -72,9 +72,11 @@ class NotificationClassifierTest {
         assertEquals(0.5f, a.progress)
     }
 
-    @Test fun classifier_message_expires_in_5s() {
-        val a = classify(n(category = "msg", title = "Hola")) as IslandActivity.Notification
-        assertEquals(15_000L, a.expiresAt)
+    @Test fun classifier_message_hides_after_3_5s_and_keeps_app_icon() {
+        val icon = Any()
+        val a = classify(n(category = "msg", title = "Hola").copy(appIcon = icon)) as IslandActivity.Notification
+        assertEquals(13_500L, a.expiresAt)
+        assertEquals(icon, a.appIcon)
         assertEquals("notif", a.key)
     }
 

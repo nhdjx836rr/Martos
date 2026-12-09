@@ -32,4 +32,9 @@ class IslandSettingsTest {
         assertEquals(1f, c.alpha)
         assertEquals(1f, c.animSpeed)
     }
+
+    @Test fun always_visible_is_on_by_default() {
+        assertEquals(true, IslandSettings().alwaysVisible)
+    }
+
 }

@@ -77,6 +77,8 @@ sealed interface IslandActivity {
     data class Notification(
         override val key: String, override val updatedAt: Long, override val sourcePackage: String?,
         val appName: String, val title: String, val text: String, val onOpen: (() -> Unit)?,
+        /** Icono de la app que manda el mensaje (Bitmap en Android). */
+        val appIcon: Any? = null,
         override val actions: List<IslandAction> = emptyList(), override val expiresAt: Long? = null,
     ) : IslandActivity { override val kind get() = Kind.NOTIFICATION }
 

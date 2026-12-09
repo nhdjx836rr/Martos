@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var permissions by mutableStateOf(PermissionState(false, false))
     private var screen by mutableStateOf(Screen.HOME)
+    private var crash by mutableStateOf<String?>(null)
     private val store by lazy { SettingsStore(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +52,12 @@ class MainActivity : ComponentActivity() {
                             onStopwatch = { IslandActions.startOwnStopwatch() },
                             diagnostics = diag.lines(),
                             onTestIsland = { IslandActions.testIsland() },
+                            crash = crash,
+                            onCopyCrash = {
+                                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("Fallo de Martos", crash))
+                            },
+                            onClearCrash = { CrashLog.clear(this@MainActivity); crash = null },
                             onRestricted = {
                                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                             },
@@ -75,6 +82,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         permissions = PermissionState.read(this)
+        crash = CrashLog.read(this)
     }
 
     private fun permissionRows() = listOf(
