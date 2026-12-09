@@ -42,6 +42,18 @@ class VolumeController(
     private var view: View? = null
     private var hideJob: Job? = null
     private var repeatJob: Job? = null
+    private var fitted: Pair<Int, Int>? = null
+
+    /** La ventana mide lo que la barra (y el menú): el resto de la pantalla sigue respondiendo a los toques. */
+    private fun onContentSize(w: Int, h: Int) {
+        val margin = (16 * context.resources.displayMetrics.density).toInt()
+        val size = VolumeLogic.fit(w, h, margin) ?: return
+        if (size == fitted) return
+        fitted = size
+        params.width = size.first
+        params.height = size.second
+        view?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
+    }
 
     private val params = WindowManager.LayoutParams(
         0, 0,
@@ -67,6 +79,7 @@ class VolumeController(
             VolumeWindow.Place.BOTTOM -> { params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; params.y = 0 }
             VolumeWindow.Place.TOP -> { params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; params.y = (topCenterYPx - 20 * d).toInt() }
         }
+        fitted = null
         view?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
         // La ventana se prepara ya (transparente y sin tocar): el primer clic solo tiene que animar.
         if (s.volumeEnabled) ensureView() else hide()
@@ -183,7 +196,7 @@ class VolumeController(
             (owner as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
             (owner as? ViewModelStoreOwner)?.let { setViewTreeViewModelStoreOwner(it) }
             setContent {
-                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide, onDismiss = ::hide)
+                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide, onDismiss = ::hide, onContentSize = ::onContentSize)
             }
 
         }
@@ -193,7 +206,13 @@ class VolumeController(
                 if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { hide(); return true }
                 return super.dispatchTouchEvent(e)
             }
-        }.apply { addView(v) }
+        }.apply {
+            // Compose busca el ciclo de vida desde la vista raíz de la ventana: tiene que estar también aquí.
+            (owner as? LifecycleOwner)?.let { setViewTreeLifecycleOwner(it) }
+            (owner as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
+            (owner as? ViewModelStoreOwner)?.let { setViewTreeViewModelStoreOwner(it) }
+            addView(v)
+        }
         runCatching { wm.addView(root, params) }.onSuccess { view = root }
     }
 

@@ -59,6 +59,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,6 +90,8 @@ fun VolumeHud(
     onTouch: () -> Unit,
     /** Un toque fuera de la barra y del menú: se esconde todo. */
     onDismiss: () -> Unit = {},
+    /** Tamaño real de la barra (y del menú si está abierto), en píxeles. */
+    onContentSize: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val s = settings
     val place = VolumeLogic.window(s).place
@@ -149,7 +153,12 @@ fun VolumeHud(
         val shown = remember { MutableTransitionState(false) }
         shown.targetState = state.visible
         if (!state.menuOpen) zones.remove("menu")
-        AnimatedVisibility(shown, enter = enter, exit = exit) {
+        AnimatedVisibility(
+            shown,
+            // Se mide a su tamaño natural aunque la ventana sea más pequeña: así la ventana crece para el menú.
+            Modifier.wrapContentSize(outer, unbounded = true).onSizeChanged { onContentSize(it.width, it.height) },
+            enter = enter, exit = exit,
+        ) {
             val bar: @Composable () -> Unit = {
                 Box(gestures.onGloballyPositioned { zones["bar"] = it.boundsInRoot() }) {
                     when (s.volumeStyle) {

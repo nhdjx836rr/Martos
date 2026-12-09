@@ -71,4 +71,12 @@ class VolumeLogicTest {
         assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_DOWN, enabled = false, inCall = false))
         assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_HOME, enabled = true, inCall = false))
     }
+
+    @Test fun window_hugs_the_bar_and_menu_so_the_rest_of_the_screen_stays_touchable() {
+        assertEquals(140 to 460, VolumeLogic.fit(contentW = 100, contentH = 420, margin = 20))
+    }
+
+    @Test fun window_keeps_its_size_while_nothing_is_measured() {
+        assertEquals(null, VolumeLogic.fit(contentW = 0, contentH = 0, margin = 20))
+    }
 }

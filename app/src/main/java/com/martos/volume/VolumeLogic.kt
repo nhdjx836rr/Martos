@@ -25,6 +25,10 @@ object VolumeLogic {
     fun consumes(keyCode: Int, enabled: Boolean, inCall: Boolean): Boolean =
         !inCall && direction(keyCode, enabled) != null
 
+    /** Tamaño de la ventana para lo que se ve (barra y menú) más un margen; null si aún no hay medida. */
+    fun fit(contentW: Int, contentH: Int, margin: Int): Pair<Int, Int>? =
+        if (contentW <= 0 || contentH <= 0) null else (contentW + 2 * margin) to (contentH + 2 * margin)
+
     fun percent(level: Int, max: Int): Int = if (max <= 0) 0 else (level * 100 + max / 2) / max
 
     /** Ventanas con margen de sobra: ni la barra, ni el menú, ni el rebote se recortan. */
