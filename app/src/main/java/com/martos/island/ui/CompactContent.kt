@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.martos.island.model.ChargeEvent
 import com.martos.island.model.IslandActivity
 import com.martos.island.model.Kind
+import com.martos.island.model.SystemType
 
 private val Tabular = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, color = Color.White)
 
@@ -77,7 +78,14 @@ fun leadingIcon(a: IslandActivity) =
 fun compactText(a: IslandActivity, now: Long, showPercent: Boolean = true): String = when (a) {
     is IslandActivity.Charging -> if (showPercent) "${a.percent}%" else ""
     is IslandActivity.Download -> if (showPercent) a.progress?.let { "${(it * 100).toInt()}%" } ?: "…" else ""
-    is IslandActivity.SystemState -> if (a.level != null) (if (showPercent) "${(a.level * 100).toInt()}%" else "") else a.label
+    is IslandActivity.SystemState -> when {
+        a.level != null -> if (showPercent) "${(a.level * 100).toInt()}%" else ""
+        // Al lado de la cámara caben unos 50 dp: palabras cortas, el nombre largo va en la isla abierta.
+        a.type == SystemType.VIBRATE -> "Vibrar"
+        a.type == SystemType.SILENT -> "Silencio"
+        a.type == SystemType.HEADPHONES -> "Cascos"
+        else -> a.label
+    }
     is IslandActivity.Timer -> IslandFormat.clock(IslandFormat.timerMillis(a, now), tenths = false)
     is IslandActivity.Call -> a.ongoingSince?.let { IslandFormat.clock(now - it, tenths = false) } ?: "Llamada"
     is IslandActivity.Alarm -> "Alarma"

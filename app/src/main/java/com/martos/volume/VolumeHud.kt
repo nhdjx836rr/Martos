@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -173,10 +174,16 @@ fun VolumeHud(
                 }
             }
             val menu: @Composable () -> Unit = {
-                AnimatedVisibility(state.menuOpen, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-                    Box(Modifier.onGloballyPositioned { zones["menu"] = it.boundsInRoot() }) {
-                        RingerMenu(state.ringer, vertical, bg, ink, fg) { onRinger(it); onTouch() }
-                    }
+                // El menú ocupa siempre su sitio (invisible si está cerrado): la ventana no cambia de tamaño
+                // al abrirlo o cerrarlo, y la barra no da tirones.
+                val open = state.menuOpen
+                val a by animateFloatAsState(if (open) 1f else 0f, tween(180), label = "menu")
+                Box(
+                    Modifier
+                        .graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = 0.85f + 0.15f * a }
+                        .onGloballyPositioned { if (open) zones["menu"] = it.boundsInRoot() },
+                ) {
+                    RingerMenu(state.ringer, vertical, bg, ink, fg, enabled = open) { onRinger(it); onTouch() }
                 }
             }
             when (place) {
@@ -311,13 +318,13 @@ private fun Horizontal(level: Float, st: VolumeHudState, s: IslandSettings, fg: 
 }
 
 @Composable
-private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color, accent: Color, onPick: (Ringer) -> Unit) {
+private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color, accent: Color, enabled: Boolean = true, onPick: (Ringer) -> Unit) {
     val items: @Composable () -> Unit = {
         listOf(Ringer.SOUND to "Sonido", Ringer.VIBRATE to "Vibración", Ringer.SILENT to "Silencio").forEach { (r, label) ->
             val on = r == current
             Row(
                 Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) accent else Color.Transparent)
-                    .clickable { onPick(r) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    .clickable(enabled = enabled) { onPick(r) }.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val c = if (on) (if (accent.luminanceish() > 0.6f) Color.Black else Color.White) else ink
