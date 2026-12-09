@@ -68,7 +68,8 @@ class VolumeController(
             VolumeWindow.Place.TOP -> { params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; params.y = (topCenterYPx - 20 * d).toInt() }
         }
         view?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
-        if (!s.volumeEnabled) hide()
+        // La ventana se prepara ya (transparente y sin tocar): el primer clic solo tiene que animar.
+        if (s.volumeEnabled) ensureView() else hide()
     }
 
     /** true si la tecla es nuestra (y no la verá el sistema). Mantener pulsado sigue subiendo o bajando. */
@@ -117,9 +118,11 @@ class VolumeController(
     private fun show() {
         ensureView()
         refresh()
-        state.visible = true
+        val fresh = view?.visibility != View.VISIBLE
         view?.visibility = View.VISIBLE
         setTouchable(true)
+        // Si la ventana estaba oculta, se espera a que se pinte escondida y luego entra animada.
+        if (fresh) view?.post { state.visible = true } else state.visible = true
         scheduleHide()
     }
 
@@ -137,7 +140,7 @@ class VolumeController(
         state.visible = false
         state.menuOpen = false
         setTouchable(false)
-        scope.launch { delay(400); if (!state.visible) view?.visibility = View.GONE }
+        // Se deja visible pero vacía y sin tocar: así la siguiente entrada anima desde el primer frame.
     }
 
     private fun setTouchable(on: Boolean) {

@@ -1,6 +1,8 @@
 package com.martos.volume
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.runtime.remember
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -124,7 +126,10 @@ fun VolumeHud(
                 (scaleIn(spring(0.7f, 420f), 0.4f, origin) + fadeIn(tween(140))) to (scaleOut(tween(200), 0.4f, origin) + fadeOut(tween(180)))
             }
         }
-        AnimatedVisibility(state.visible, enter = enter, exit = exit) {
+        // Empieza siempre escondida: así hasta la primera vez entra con su animación.
+        val shown = remember { MutableTransitionState(false) }
+        shown.targetState = state.visible
+        AnimatedVisibility(shown, enter = enter, exit = exit) {
             val bar: @Composable () -> Unit = {
                 Box(gestures) {
                     when (s.volumeStyle) {
