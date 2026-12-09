@@ -55,4 +55,10 @@ class IslandDiagnosticsTest {
         assertEquals(true, d.report().contains("n12"))
     }
 
+
+    @Test fun report_counts_volume_keys_received_and_kept() {
+        var d = IslandDiagnostics(connected = true)
+        d = d.withVolumeKey(kept = true).withVolumeKey(kept = false)
+        assertEquals(true, d.lines().contains("Teclas de volumen: 2 recibidas, 1 para Martos"))
+    }
 }

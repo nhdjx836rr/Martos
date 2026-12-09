@@ -64,4 +64,11 @@ class VolumeLogicTest {
     @Test fun default_is_fifteen_presses_from_silence_to_full() {
         assertEquals(15, IslandSettings().volumePresses)
     }
+
+    @Test fun our_volume_keys_are_always_kept_from_android_even_at_the_top_or_bottom() {
+        assertEquals(true, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_UP, enabled = true, inCall = false))
+        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_UP, enabled = true, inCall = true))
+        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_DOWN, enabled = false, inCall = false))
+        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_HOME, enabled = true, inCall = false))
+    }
 }

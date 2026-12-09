@@ -62,7 +62,7 @@ fun SettingsScreen(
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { onChange { IslandSettings() } }) { Text("Restablecer") }
         }
-        Text("Personalizar", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Isla", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         LivePreview(settings)
 
         Section("Forma") {
@@ -133,42 +133,12 @@ fun SettingsScreen(
             SwitchRow("Vibración al tocar", settings.haptics) { v -> onChange { it.copy(haptics = v) } }
         }
 
-        Section("Barra de volumen") {
-            SwitchRow("Usar la barra de Martos (sustituye a la del sistema)", settings.volumeEnabled) { v -> onChange { it.copy(volumeEnabled = v) } }
-            if (settings.volumeEnabled) {
-                Text("Mantén pulsada la barra para elegir Sonido, Vibración o Silencio. Arrástrala para cambiar el volumen.", style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.martos.settings.VolumeStyle.entries.forEach { st ->
-                        FilterChip(selected = settings.volumeStyle == st, onClick = { onChange { it.copy(volumeStyle = st) } }, label = { Text(st.label) })
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IslandSettings.VOLUME_COLORS.forEach { (name, argb) ->
-                        Box(
-                            Modifier.size(36.dp).background(Color(argb), CircleShape)
-                                .border(if (settings.volumeColorArgb == argb) 3.dp else 1.dp, if (settings.volumeColorArgb == argb) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.12f), CircleShape)
-                                .clickable(onClickLabel = name) { onChange { it.copy(volumeColorArgb = argb) } }
-                                .semantics { contentDescription = name },
-                        )
-                    }
-                }
-                SwitchRow("Fondo oscuro", settings.volumeDarkBg) { v -> onChange { it.copy(volumeDarkBg = v) } }
-                SliderRow("Grosor", settings.volumeThicknessDp, 4f..16f) { v -> onChange { it.copy(volumeThicknessDp = v) } }
-                SliderRow("Largo", settings.volumeLengthDp, 140f..300f) { v -> onChange { it.copy(volumeLengthDp = v) } }
-                SwitchRow("A la izquierda", settings.volumeLeft) { v -> onChange { it.copy(volumeLeft = v) } }
-                SliderRow("Pulsaciones de silencio a tope", settings.volumePresses, 5f..25f) { v -> onChange { it.copy(volumePresses = v) } }
-                SwitchRow("Mostrar icono", settings.volumeShowIcon) { v -> onChange { it.copy(volumeShowIcon = v) } }
-                SliderRow("Esconder tras", (settings.volumeHideMs / 1000).toInt(), 1f..6f, suffix = " s") { v -> onChange { it.copy(volumeHideMs = v * 1000L) } }
-                Text("Pulsa un botón de volumen para verla. En llamada se usa la del sistema.", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
         Spacer(Modifier.height(40.dp))
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         content()
@@ -176,7 +146,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SliderRow(label: String, value: Int, range: ClosedFloatingPointRange<Float>, suffix: String = "", onValue: (Int) -> Unit) {
+internal fun SliderRow(label: String, value: Int, range: ClosedFloatingPointRange<Float>, suffix: String = "", onValue: (Int) -> Unit) {
     Column {
         Text("$label · $value$suffix", style = MaterialTheme.typography.bodyMedium)
         Slider(value = value.toFloat(), onValueChange = { onValue(it.roundToInt()) }, valueRange = range)
@@ -184,7 +154,7 @@ private fun SliderRow(label: String, value: Int, range: ClosedFloatingPointRange
 }
 
 @Composable
-private fun SliderRowF(label: String, value: Float, range: ClosedFloatingPointRange<Float>, format: (Float) -> String = { "${(it * 100).roundToInt()}%" }, onValue: (Float) -> Unit) {
+internal fun SliderRowF(label: String, value: Float, range: ClosedFloatingPointRange<Float>, format: (Float) -> String = { "${(it * 100).roundToInt()}%" }, onValue: (Float) -> Unit) {
     Column {
         Text("$label · ${format(value)}", style = MaterialTheme.typography.bodyMedium)
         Slider(value = value, onValueChange = onValue, valueRange = range)
@@ -192,7 +162,7 @@ private fun SliderRowF(label: String, value: Float, range: ClosedFloatingPointRa
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onChecked)

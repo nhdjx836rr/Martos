@@ -18,6 +18,13 @@ object VolumeLogic {
         else -> null
     }
 
+    /**
+     * true: la tecla es de Martos y Android no la ve (ni su barra). Se cumple también con el volumen
+     * ya a tope o a cero: si la soltáramos, Android sacaría su barra por detrás.
+     */
+    fun consumes(keyCode: Int, enabled: Boolean, inCall: Boolean): Boolean =
+        !inCall && direction(keyCode, enabled) != null
+
     fun percent(level: Int, max: Int): Int = if (max <= 0) 0 else (level * 100 + max / 2) / max
 
     /** Ventanas con margen de sobra: ni la barra, ni el menú, ni el rebote se recortan. */

@@ -73,12 +73,16 @@ class VolumeController(
 
     /** true si la tecla es nuestra (y no la verá el sistema). Mantener pulsado sigue subiendo o bajando. */
     fun onKey(event: KeyEvent): Boolean {
-        val dir = VolumeLogic.direction(event.keyCode, settings.volumeEnabled) ?: return false
-        // En llamada manda el sistema: así el volumen de la llamada sigue funcionando como siempre.
-        if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return false
+        val inCall = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
+        val mine = VolumeLogic.consumes(event.keyCode, settings.volumeEnabled, inCall)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && VolumeLogic.direction(event.keyCode, true) != null) {
+            com.martos.island.IslandDiagnostics.update { it.withVolumeKey(mine) }
+        }
+        if (!mine) return false
+        val dir = VolumeLogic.direction(event.keyCode, true)!!
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
-                if (!step(dir)) return false
+                step(dir)
                 repeatJob?.cancel()
                 repeatJob = scope.launch {
                     delay(380)
@@ -87,6 +91,7 @@ class VolumeController(
             }
             KeyEvent.ACTION_UP -> { repeatJob?.cancel(); repeatJob = null }
         }
+        // Siempre nuestra, aunque el volumen ya esté a tope o a cero: así Android no saca su barra.
         return true
     }
 

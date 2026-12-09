@@ -19,6 +19,8 @@ data class IslandDiagnostics(
     val live: List<String> = emptyList(),
     /** Últimas notificaciones de cualquier app y qué decidió la isla con cada una. */
     val recent: List<String> = emptyList(),
+    val volumeKeys: Int = 0,
+    val volumeKept: Int = 0,
 ) {
     fun lines(): List<String> = buildList {
         add("Servicio de la isla: " + if (connected) "conectado" else "no conectado")
@@ -31,6 +33,7 @@ data class IslandDiagnostics(
         add("Isla: " + if (visible) "visible" else "oculta" + (hiddenReason?.let { " ($it)" } ?: ""))
         add("Mostrando: " + (activity ?: "nada (reposo)"))
         if (live.isNotEmpty()) add("Activo: " + live.joinToString(", "))
+        if (volumeKeys > 0) add("Teclas de volumen: $volumeKeys recibidas, $volumeKept para Martos")
         if (ongoing.isNotEmpty()) {
             add("Avisos fijos:")
             ongoing.forEach { add("· $it") }
@@ -46,6 +49,8 @@ data class IslandDiagnostics(
         }
         append("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MODEL}")
     }
+
+    fun withVolumeKey(kept: Boolean) = copy(volumeKeys = volumeKeys + 1, volumeKept = volumeKept + if (kept) 1 else 0)
 
     fun withRecent(entry: String): IslandDiagnostics = copy(recent = (listOf(entry) + recent).take(10))
 

@@ -39,16 +39,19 @@ class MainActivity : ComponentActivity() {
             MartosTheme {
                 Surface(Modifier.fillMaxSize()) {
                     BackHandler(enabled = screen != Screen.HOME) { screen = if (screen == Screen.APPS) Screen.CUSTOMIZE else Screen.HOME }
+                    var splash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(savedInstanceState == null) }
                     val settings by store.settings.collectAsState(initial = IslandSettings())
                     val diag by com.martos.island.IslandDiagnostics.current.collectAsState()
                     val update: ((IslandSettings) -> IslandSettings) -> Unit = { f -> lifecycleScope.launch { store.update(f) } }
-                    when (screen) {
+                    androidx.compose.animation.Crossfade(screen, label = "pantalla") { sc -> when (sc) {
                         Screen.HOME -> HomeScreen(
                             permissions = permissions,
                             rows = permissionRows(),
                             islandOn = settings.enabled && permissions.canRunIsland,
                             onToggleIsland = { on -> update { it.copy(enabled = on) } },
                             onCustomize = { screen = Screen.CUSTOMIZE },
+                            onVolume = { screen = Screen.VOLUME },
+                            volumeOn = settings.volumeEnabled,
                             onStopwatch = { IslandActions.startOwnStopwatch() },
                             diagnostics = diag.lines(),
                             onTestIsland = { IslandActions.testIsland() },
@@ -73,11 +76,19 @@ class MainActivity : ComponentActivity() {
                             onOpenApps = { screen = Screen.APPS },
                             onBack = { screen = Screen.HOME },
                         )
+                        Screen.VOLUME -> com.martos.settings.ui.VolumeSettingsScreen(
+                            settings = settings,
+                            onChange = update,
+                            onBack = { screen = Screen.HOME },
+                        )
                         Screen.APPS -> AppFilterScreen(
                             blocked = settings.blockedPackages,
                             onToggle = { pkg -> update { s -> s.copy(blockedPackages = if (pkg in s.blockedPackages) s.blockedPackages - pkg else s.blockedPackages + pkg) } },
                             onBack = { screen = Screen.CUSTOMIZE },
                         )
+                    } }
+                    androidx.compose.animation.AnimatedVisibility(splash, enter = androidx.compose.animation.EnterTransition.None, exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300))) {
+                        com.martos.home.SplashScreen(onDone = { splash = false })
                     }
                 }
             }
@@ -97,7 +108,7 @@ class MainActivity : ComponentActivity() {
         PermissionRow("Acceso a notificaciones", "Música, llamadas, mensajes, Maps y Reloj. Nada sale del teléfono.", permissions.notificationListener) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         },
-        PermissionRow("No molestar", "Para poner el móvil en silencio desde la barra de volumen (opcional).", dndGranted()) {
+        PermissionRow("No molestar", "Para poner el móvil en Silencio desde la barra de volumen.", dndGranted(), optional = true) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         },
     )
@@ -106,5 +117,5 @@ class MainActivity : ComponentActivity() {
         getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted
     }.getOrDefault(false)
 
-    enum class Screen { HOME, CUSTOMIZE, APPS }
+    enum class Screen { HOME, CUSTOMIZE, VOLUME, APPS }
 }
