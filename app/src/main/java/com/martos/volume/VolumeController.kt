@@ -39,7 +39,7 @@ class VolumeController(
     private val audio = context.getSystemService(AudioManager::class.java)
     private val state = VolumeHudState()
     private var settings by mutableStateOf(IslandSettings())
-    private var view: ComposeView? = null
+    private var view: View? = null
     private var hideJob: Job? = null
     private var repeatJob: Job? = null
 
@@ -48,7 +48,7 @@ class VolumeController(
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
         PixelFormat.TRANSLUCENT,
     ).apply {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -183,10 +183,18 @@ class VolumeController(
             (owner as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
             (owner as? ViewModelStoreOwner)?.let { setViewTreeViewModelStoreOwner(it) }
             setContent {
-                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide)
+                VolumeHud(state, settings, onPercent = ::setPercent, onRinger = ::setRinger, onTouch = ::scheduleHide, onDismiss = ::hide)
             }
+
         }
-        runCatching { wm.addView(v, params) }.onSuccess { view = v }
+        // Toque fuera de la ventana (en la app de debajo): se esconde todo y el toque sigue a esa app.
+        val root = object : android.widget.FrameLayout(context) {
+            override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { hide(); return true }
+                return super.dispatchTouchEvent(e)
+            }
+        }.apply { addView(v) }
+        runCatching { wm.addView(root, params) }.onSuccess { view = root }
     }
 
     fun tearDown() {

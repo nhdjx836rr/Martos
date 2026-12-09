@@ -113,6 +113,7 @@ private fun VolumePreview(settings: IslandSettings) {
                 onPercent = { state.percent = it },
                 onRinger = { state.ringer = it; state.menuOpen = false },
                 onTouch = {},
+                onDismiss = { state.menuOpen = false },
             )
         }
         Text(

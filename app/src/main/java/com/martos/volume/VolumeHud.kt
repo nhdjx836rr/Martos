@@ -53,6 +53,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +86,8 @@ fun VolumeHud(
     onPercent: (Int) -> Unit,
     onRinger: (Ringer) -> Unit,
     onTouch: () -> Unit,
+    /** Un toque fuera de la barra y del menú: se esconde todo. */
+    onDismiss: () -> Unit = {},
 ) {
     val s = settings
     val place = VolumeLogic.window(s).place
@@ -112,7 +120,18 @@ fun VolumeHud(
         VolumeWindow.Place.BOTTOM -> Alignment.BottomCenter
         VolumeWindow.Place.TOP -> Alignment.TopCenter
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = outer) {
+    // Dónde están la barra y el menú: un toque en cualquier otro sitio lo esconde todo.
+    val zones = remember { mutableMapOf<String, Rect>() }
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (zones.values.none { it.contains(down.position) }) latestDismiss()
+            }
+        },
+        contentAlignment = outer,
+    ) {
         val move = spring<IntOffset>(0.82f, 520f)
         val (enter, exit) = when (place) {
             VolumeWindow.Place.SIDE -> {
@@ -129,9 +148,10 @@ fun VolumeHud(
         // Empieza siempre escondida: así hasta la primera vez entra con su animación.
         val shown = remember { MutableTransitionState(false) }
         shown.targetState = state.visible
+        if (!state.menuOpen) zones.remove("menu")
         AnimatedVisibility(shown, enter = enter, exit = exit) {
             val bar: @Composable () -> Unit = {
-                Box(gestures) {
+                Box(gestures.onGloballyPositioned { zones["bar"] = it.boundsInRoot() }) {
                     when (s.volumeStyle) {
                         VolumeStyle.PILL -> Pill(level, state, s, fg, bg, ink)
                         VolumeStyle.LINE -> Line(level, state, s, fg, bg, ink, glow = false)
@@ -145,7 +165,9 @@ fun VolumeHud(
             }
             val menu: @Composable () -> Unit = {
                 AnimatedVisibility(state.menuOpen, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-                    RingerMenu(state.ringer, vertical, bg, ink, fg) { onRinger(it); onTouch() }
+                    Box(Modifier.onGloballyPositioned { zones["menu"] = it.boundsInRoot() }) {
+                        RingerMenu(state.ringer, vertical, bg, ink, fg) { onRinger(it); onTouch() }
+                    }
                 }
             }
             when (place) {
