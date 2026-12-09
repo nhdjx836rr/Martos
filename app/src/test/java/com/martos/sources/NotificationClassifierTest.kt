@@ -1,0 +1,86 @@
+package com.martos.sources
+
+import com.martos.island.model.ActionIcon
+import com.martos.island.model.IslandActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NotificationClassifierTest {
+    private fun n(
+        pkg: String = "com.example", category: String? = null, title: String? = "Título", text: String? = "Texto",
+        ongoing: Boolean = false, chrono: Boolean = false, countDown: Boolean = false, whenMs: Long = 1_000,
+        progress: Int = 0, max: Int = 0, indeterminate: Boolean = false, actions: List<String> = emptyList(),
+    ) = NotifInfo(
+        key = "k", pkg = pkg, appName = "App", category = category, title = title, text = text, ongoing = ongoing,
+        usesChronometer = chrono, chronometerCountDown = countDown, whenMs = whenMs,
+        progress = progress, progressMax = max, progressIndeterminate = indeterminate,
+        actions = actions.map { it to {} }, onOpen = {}, postedAt = 500,
+    )
+
+    private fun classify(info: NotifInfo, blocked: Set<String> = emptySet()) = NotificationClassifier.classify(info, blocked, now = 10_000)
+
+    @Test fun classifier_blocked_package_returns_null() {
+        assertNull(classify(n(pkg = "com.whatsapp", category = "msg"), setOf("com.whatsapp")))
+    }
+
+    @Test fun classifier_transport_ignored() {
+        assertNull(classify(n(category = "transport", ongoing = true)))
+    }
+
+    @Test fun classifier_incoming_call_has_answer_and_hangup() {
+        val a = classify(n(category = "call", ongoing = true, title = "Contacto", actions = listOf("Contestar", "Rechazar"))) as IslandActivity.Call
+        assertNull(a.ongoingSince)
+        assertEquals("Contacto", a.callerName)
+        assertEquals(listOf(ActionIcon.HANG_UP, ActionIcon.ANSWER), a.actions.map { it.icon })
+    }
+
+    @Test fun classifier_ongoing_call_has_since() {
+        val a = classify(n(category = "call", ongoing = true, chrono = true, whenMs = 4_000, actions = listOf("Colgar"))) as IslandActivity.Call
+        assertEquals(4_000L, a.ongoingSince)
+        assertEquals(listOf(ActionIcon.HANG_UP), a.actions.map { it.icon })
+    }
+
+    @Test fun classifier_alarm_actions() {
+        val a = classify(n(category = "alarm", title = "07:30", actions = listOf("Posponer", "Descartar"))) as IslandActivity.Alarm
+        assertEquals("07:30", a.label)
+        assertEquals(listOf(ActionIcon.SNOOZE, ActionIcon.DISMISS), a.actions.map { it.icon })
+    }
+
+    @Test fun classifier_deskclock_timer() {
+        val a = classify(n(pkg = "com.google.android.deskclock", ongoing = true, chrono = true, countDown = true, whenMs = 70_000, title = "Temporizador")) as IslandActivity.Timer
+        assertEquals(false, a.own)
+        assertEquals(true, a.countDown)
+        assertEquals(70_000L, a.baseElapsed)
+    }
+
+    @Test fun classifier_maps_navigation() {
+        val a = classify(n(pkg = "com.google.android.apps.maps", ongoing = true, title = "Gira a la derecha", text = "200 m")) as IslandActivity.Navigation
+        assertEquals("Gira a la derecha", a.instruction)
+        assertEquals("200 m", a.distance)
+    }
+
+    @Test fun classifier_screen_recording() {
+        assertTrue(classify(n(pkg = "com.android.systemui", ongoing = true, chrono = true, title = "Grabando pantalla")) is IslandActivity.Recording)
+    }
+
+    @Test fun classifier_download_progress_half() {
+        val a = classify(n(ongoing = true, progress = 50, max = 100, title = "archivo.zip")) as IslandActivity.Download
+        assertEquals(0.5f, a.progress)
+    }
+
+    @Test fun classifier_message_expires_in_5s() {
+        val a = classify(n(category = "msg", title = "Hola")) as IslandActivity.Notification
+        assertEquals(15_000L, a.expiresAt)
+        assertEquals("notif", a.key)
+    }
+
+    @Test fun classifier_ongoing_unknown_returns_null() {
+        assertNull(classify(n(ongoing = true)))
+    }
+
+    @Test fun classifier_message_without_title_returns_null() {
+        assertNull(classify(n(title = null)))
+    }
+}

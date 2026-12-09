@@ -1,0 +1,70 @@
+package com.martos.sources
+
+import com.martos.island.model.ActionIcon
+import com.martos.island.model.IslandAction
+import com.martos.island.model.IslandActivity
+
+/** Convierte una notificación en lo que la isla debe mostrar (o en nada). Reglas en orden. */
+object NotificationClassifier {
+    const val DESKCLOCK = "com.google.android.deskclock"
+    const val MAPS = "com.google.android.apps.maps"
+    const val SYSTEMUI = "com.android.systemui"
+    const val MESSAGE_MS = 5_000L
+
+    fun classify(n: NotifInfo, blocked: Set<String>, now: Long): IslandActivity? {
+        if (n.pkg in blocked) return null
+        val cat = n.category
+        return when {
+            cat == "transport" -> null
+            cat == "call" -> IslandActivity.Call(
+                key = "call", updatedAt = now, sourcePackage = n.pkg,
+                callerName = n.title?.takeIf { it.isNotBlank() } ?: "Llamada",
+                ongoingSince = if (n.usesChronometer) n.whenMs else null,
+                actions = callActions(n),
+            )
+            cat == "alarm" -> IslandActivity.Alarm(
+                key = "alarm", updatedAt = now, sourcePackage = n.pkg, label = n.title ?: "Alarma",
+                actions = mapActions(n) { l ->
+                    when {
+                        "pospo" in l || "snooze" in l -> ActionIcon.SNOOZE
+                        "descart" in l || "dismiss" in l || "stop" in l || "detener" in l -> ActionIcon.DISMISS
+                        else -> null
+                    }
+                },
+            )
+            n.pkg == DESKCLOCK && n.usesChronometer -> IslandActivity.Timer(
+                key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
+                label = n.title ?: if (n.chronometerCountDown) "Temporizador" else "Cronómetro",
+                baseElapsed = n.whenMs, countDown = n.chronometerCountDown, running = true, own = false,
+            )
+            cat == "navigation" || (n.pkg == MAPS && n.ongoing) -> IslandActivity.Navigation(
+                key = "nav", updatedAt = now, sourcePackage = n.pkg,
+                instruction = n.title ?: "Navegando", distance = n.text,
+            )
+            n.pkg == SYSTEMUI && n.ongoing && n.usesChronometer -> IslandActivity.Recording(
+                key = "recording", updatedAt = now, sourcePackage = n.pkg, label = n.title ?: "Grabando", since = n.whenMs,
+            )
+            n.ongoing && (n.progressMax > 0 || n.progressIndeterminate) -> IslandActivity.Download(
+                key = "dl:${n.key}", updatedAt = now, sourcePackage = n.pkg, title = n.title ?: n.appName,
+                progress = if (n.progressMax > 0 && !n.progressIndeterminate) n.progress.toFloat() / n.progressMax else null,
+            )
+            !n.ongoing && n.title != null -> IslandActivity.Notification(
+                key = "notif", updatedAt = now, expiresAt = now + MESSAGE_MS, sourcePackage = n.pkg,
+                appName = n.appName, title = n.title, text = n.text ?: "", onOpen = n.onOpen,
+            )
+            else -> null
+        }
+    }
+
+    private fun callActions(n: NotifInfo): List<IslandAction> =
+        mapActions(n) { l ->
+            when {
+                "colg" in l || "rechaz" in l || "decline" in l || "hang" in l || "finaliz" in l -> ActionIcon.HANG_UP
+                "contest" in l || "answer" in l || "respond" in l -> ActionIcon.ANSWER
+                else -> null
+            }
+        }.sortedBy { if (it.icon == ActionIcon.HANG_UP) 0 else 1 }
+
+    private fun mapActions(n: NotifInfo, iconFor: (String) -> ActionIcon?): List<IslandAction> =
+        n.actions.mapNotNull { (label, run) -> iconFor(label.lowercase())?.let { IslandAction(label, it, run) } }
+}
