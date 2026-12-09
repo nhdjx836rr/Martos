@@ -178,7 +178,10 @@ class IslandService : LifecycleService() {
 /** Una fuente de eventos que el servicio arranca y para. */
 fun interface IslandSourceHandle { fun stop() }
 
-/** Registro de fuentes que viven mientras viva el servicio (se rellena en tareas posteriores). */
+/** Fuentes que viven mientras viva el servicio. Música y notificaciones viven en el listener. */
 object IslandSources {
-    fun startAll(context: Context): List<IslandSourceHandle> = emptyList()
+    fun startAll(context: Context): List<IslandSourceHandle> = listOf(
+        com.martos.sources.BatterySource(context).start(),
+        com.martos.sources.SystemStateSource(context).start(),
+    )
 }
