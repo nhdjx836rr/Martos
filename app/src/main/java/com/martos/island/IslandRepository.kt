@@ -19,6 +19,10 @@ class IslandRepository(private val now: () -> Long) {
     private val _state = MutableStateFlow(IslandState(null, null))
     val state: StateFlow<IslandState> = _state.asStateFlow()
 
+    private val _liveKinds = MutableStateFlow<List<Kind>>(emptyList())
+    /** Todo lo que está vivo ahora, en orden, aunque no se vea (para el diagnóstico). */
+    val liveKinds: StateFlow<List<Kind>> = _liveKinds.asStateFlow()
+
     @Synchronized fun upsert(activity: IslandActivity) {
         activities[activity.key] = activity
         recompute()
@@ -51,13 +55,21 @@ class IslandRepository(private val now: () -> Long) {
             .filter { it.kind in enabledKinds }
             .filter { it.sourcePackage == null || it.sourcePackage !in blockedPackages }
             .filter { it.expiresAt?.let { e -> e > t } ?: true }
-            .sortedWith(compareByDescending<IslandActivity> { it.kind.priority }.thenByDescending { it.updatedAt })
+            .sortedWith(compareByDescending<IslandActivity> { rank(it) }.thenByDescending { it.updatedAt })
         val primary = visible.firstOrNull()
         val secondary = primary?.let { p -> visible.firstOrNull { it.kind != p.kind } }
         _state.value = IslandState(primary, secondary)
+        _liveKinds.value = visible.map { it.kind }.distinct()
     }
 
+    /**
+     * Los avisos cortos (mensajes, enchufar el cargador, linterna, silencio…) pasan delante unos segundos,
+     * aunque esté sonando música; solo una llamada o una alarma los tapan.
+     */
+    private fun rank(a: IslandActivity): Int = if (a.expiresAt != null) FRESH_EVENT_PRIORITY.coerceAtLeast(a.kind.priority) else a.kind.priority
+
     companion object {
+        private const val FRESH_EVENT_PRIORITY = 85
         val shared: IslandRepository by lazy { IslandRepository(System::currentTimeMillis) }
     }
 }

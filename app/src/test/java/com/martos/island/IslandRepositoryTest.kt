@@ -78,4 +78,25 @@ class IslandRepositoryTest {
         repo.upsert(notif("hola"))
         assertEquals(IslandState(null, null), repo.state.value)
     }
+
+    @Test fun repository_fresh_message_takes_over_music_then_music_returns() {
+        repo.upsert(media())
+        repo.upsert(notif("Hola", expires = t + 3_500))
+        assertEquals(Kind.NOTIFICATION, repo.state.value.primary?.kind)
+        assertEquals(Kind.MEDIA, repo.state.value.secondary?.kind)
+        t = 4_000; repo.prune()
+        assertEquals(Kind.MEDIA, repo.state.value.primary?.kind)
+    }
+
+    @Test fun repository_fresh_event_never_hides_a_call() {
+        repo.upsert(call())
+        repo.upsert(notif("Hola", expires = t + 3_500))
+        assertEquals(Kind.CALL, repo.state.value.primary?.kind)
+    }
+
+    @Test fun repository_lists_every_live_kind_for_diagnostics() {
+        repo.upsert(media()); repo.upsert(notif("Hola", expires = t + 3_500))
+        assertEquals(listOf(Kind.NOTIFICATION, Kind.MEDIA), repo.liveKinds.value)
+    }
+
 }

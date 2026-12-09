@@ -22,13 +22,14 @@ object BatteryMapper {
         if (cur.charging) {
             val plugged = prev != null && !prev.charging
             return BatteryUpdate(
-                publish = listOf(
+                publish = listOfNotNull(
                     IslandActivity.Charging(
                         key = CHARGING_KEY, updatedAt = now, sourcePackage = null, percent = cur.percent,
-                        charging = true, minutesToFull = minutesToFull, event = if (plugged) ChargeEvent.PLUGGED else null,
-                    )
+                        charging = true, minutesToFull = minutesToFull, event = null,
+                    ),
+                    if (plugged) event(ChargeEvent.PLUGGED) else null,
                 ),
-                remove = listOf(EVENT_KEY),
+                remove = if (plugged) emptyList() else listOf(EVENT_KEY),
             )
         }
         val unplugged = prev != null && prev.charging

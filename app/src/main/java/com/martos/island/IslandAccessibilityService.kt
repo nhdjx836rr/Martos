@@ -20,6 +20,7 @@ import com.martos.island.model.IslandState
 import com.martos.island.ui.IslandHost
 import com.martos.settings.IslandSettings
 import com.martos.settings.SettingsStore
+import com.martos.settings.ui.labelEs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -77,6 +78,7 @@ class IslandAccessibilityService : AccessibilityService() {
         addOverlay()
         sources += IslandSources.startAll(this)
         s.launch { repo.state.collect { state = it; applyVisibility() } }
+        s.launch { repo.liveKinds.collect { k -> IslandDiagnostics.update { it.copy(live = k.map { kind -> kind.labelEs() }) } } }
         s.launch {
             SettingsStore(this@IslandAccessibilityService).settings.collect {
                 settings = it

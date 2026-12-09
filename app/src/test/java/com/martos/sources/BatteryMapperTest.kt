@@ -11,11 +11,14 @@ class BatteryMapperTest {
 
     @Test fun battery_plug_in_emits_plugged_event_and_charging() {
         val u = BatteryMapper.map(BatterySnapshot(50, false), BatterySnapshot(50, true), minutesToFull = 42, now = 1_000)
-        val c = charging(u).single()
-        assertEquals("charging", c.key)
-        assertEquals(ChargeEvent.PLUGGED, c.event)
+        val c = charging(u).single { it.key == "charging" }
+        assertEquals(null, c.event)
         assertEquals(42, c.minutesToFull)
         assertEquals(null, c.expiresAt)
+        // El aviso de "enchufado" es un evento corto, para que se vea aunque suene música.
+        val e = charging(u).single { it.key == "charge_event" }
+        assertEquals(ChargeEvent.PLUGGED, e.event)
+        assertEquals(4_000L, e.expiresAt)
     }
 
     @Test fun battery_unplug_emits_unplugged_and_no_charging() {
