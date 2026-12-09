@@ -23,4 +23,11 @@ object IslandGeometry {
 
     /** Lo más pequeña que puede quedar durante el rebote: un círculo de su altura, que tapa la cámara. */
     fun floor(s: IslandSettings): Pair<Int, Int> = s.heightDp to s.heightDp
+
+    /** La burbuja de la otra actividad va al lado de la isla cerrada; con la isla abierta (todo el ancho) se descentraría. */
+    fun showsBubble(mode: Mode, hasSecondary: Boolean): Boolean = hasSecondary && mode != Mode.EXPANDED
+
+    /** Al cambiar de actividad la isla se aplasta y estira un poco; poco, para que no asome la cámara. */
+    const val SWAP_SQUASH = 0.95f
+    const val SWAP_STRETCH = 1.04f
 }

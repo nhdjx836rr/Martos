@@ -160,10 +160,10 @@ fun IslandHost(
             phase = SwapPhase.IN
             enterFromRight = true
             launch {
-                sx.animateTo(1f, keyframes { durationMillis = 620; 1f at 0; 1.1f at 186; 0.96f at 372; 1.02f at 508; 1f at 620 })
+                sx.animateTo(1f, keyframes { durationMillis = 620; 1f at 0; IslandGeometry.SWAP_STRETCH at 186; 0.985f at 372; 1.01f at 508; 1f at 620 })
             }
             launch {
-                sy.animateTo(1f, keyframes { durationMillis = 620; 1f at 0; 0.82f at 186; 1.06f at 372; 0.98f at 508; 1f at 620 })
+                sy.animateTo(1f, keyframes { durationMillis = 620; 1f at 0; IslandGeometry.SWAP_SQUASH at 186; 1.02f at 372; 0.995f at 508; 1f at 620 })
             }
             launch {
                 bubble.snapTo(0f)
@@ -181,7 +181,7 @@ fun IslandHost(
     val islandColor = base.copy(alpha = settings.alpha)
     val glowColor = Color(settings.glowColorArgb)
     val shape = RoundedCornerShape(IslandGeometry.corner(r.value).dp)
-    val secondary = shown.secondary
+    val secondary = shown.secondary?.takeIf { IslandGeometry.showsBubble(mode, hasSecondary = true) }
     val bubbleSize = h.dp
 
     // La ventana solo cambia de tamaño al empezar y al terminar cada animación, no en cada frame.

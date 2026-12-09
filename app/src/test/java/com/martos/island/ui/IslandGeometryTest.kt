@@ -44,4 +44,15 @@ class IslandGeometryTest {
         assertEquals(50, IslandGeometry.compactSideDp(s))
     }
 
+
+    @Test fun the_open_island_hides_the_side_bubble_so_it_stays_centred() {
+        assertEquals(false, IslandGeometry.showsBubble(Mode.EXPANDED, hasSecondary = true))
+        assertEquals(true, IslandGeometry.showsBubble(Mode.COMPACT, hasSecondary = true))
+        assertEquals(false, IslandGeometry.showsBubble(Mode.COMPACT, hasSecondary = false))
+    }
+
+    @Test fun switching_activity_squashes_only_a_little_so_the_camera_never_peeks() {
+        assert(IslandGeometry.SWAP_SQUASH >= 0.94f) { "squash ${IslandGeometry.SWAP_SQUASH}" }
+        assert(IslandGeometry.SWAP_STRETCH <= 1.05f) { "stretch ${IslandGeometry.SWAP_STRETCH}" }
+    }
 }
