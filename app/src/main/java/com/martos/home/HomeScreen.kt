@@ -46,6 +46,7 @@ fun HomeScreen(
         Spacer(Modifier.height(24.dp))
         Text("Martos", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
         Text("Tu isla dinámica para el Pixel 9.", style = MaterialTheme.typography.bodyLarge)
+        Text("Versión ${com.martos.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium)
 
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
