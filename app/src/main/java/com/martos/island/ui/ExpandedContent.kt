@@ -65,31 +65,33 @@ fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
  * [onAction] envuelve cada botón: ejecuta la acción, reinicia el auto-contraer y vibra.
  */
 @Composable
-fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boolean = true, mediaColor: Color = Color.White, onAction: (() -> Unit) -> Unit) {
+fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boolean = true, mediaColor: Color = Color.White, onOpen: ((() -> Unit) -> Unit)? = null, onAction: (() -> Unit) -> Unit) {
+    /** Lo que abre otra app pasa por [onOpen] (si lo hay) para que la isla se recoja. */
+    val open: (() -> Unit) -> Unit = onOpen ?: onAction
     Column(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = topPad, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (a) {
-            is IslandActivity.Media -> MediaExpanded(a, now, mediaColor, onAction)
+            is IslandActivity.Media -> MediaExpanded(a, now, mediaColor, onAction, open)
             is IslandActivity.Charging -> ChargingExpanded(a)
-            is IslandActivity.Timer -> TimerExpanded(a, now, onAction)
+            is IslandActivity.Timer -> TimerExpanded(a, now, onAction, open)
             is IslandActivity.Call -> CallExpanded(a, now, onAction)
             is IslandActivity.Alarm -> RowWithActions(IslandIcons.Alarm, a.kind.tint(), "Alarma", a.label, a.actions, onAction)
             is IslandActivity.Navigation -> NavigationExpanded(a)
             is IslandActivity.Download -> DownloadExpanded(a, showPercent)
-            is IslandActivity.Recording -> RecordingExpanded(a, now, onAction)
-            is IslandActivity.Notification -> NotificationExpanded(a, onAction)
+            is IslandActivity.Recording -> RecordingExpanded(a, now, onAction, open)
+            is IslandActivity.Notification -> NotificationExpanded(a, onAction, open)
             is IslandActivity.SystemState -> if (a.type == SystemType.FLASHLIGHT && a.onLevel != null) TorchExpanded(a, showPercent, onAction) else RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Sistema", a.label, a.actions, onAction)
         }
     }
 }
 
 @Composable
-private fun MediaExpanded(a: IslandActivity.Media, now: Long, tint: Color, onAction: (() -> Unit) -> Unit) {
+private fun MediaExpanded(a: IslandActivity.Media, now: Long, tint: Color, onAction: (() -> Unit) -> Unit, onOpen: (() -> Unit) -> Unit) {
     // Tocar la carátula o el título abre la app que está sonando.
     val openApp = a.onOpen?.let { open ->
-        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Abrir") { onAction(open) }
+        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Abrir") { onOpen(open) }
     } ?: Modifier
     Row(openApp, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.shadow(14.dp, RoundedCornerShape(14.dp), spotColor = tint)) { AlbumArt(a.art, 60.dp, 14.dp) }
@@ -139,7 +141,7 @@ private fun ChargingExpanded(a: IslandActivity.Charging) {
 }
 
 @Composable
-private fun TimerExpanded(a: IslandActivity.Timer, now: Long, onAction: (() -> Unit) -> Unit) {
+private fun TimerExpanded(a: IslandActivity.Timer, now: Long, onAction: (() -> Unit) -> Unit, onOpen: (() -> Unit) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(if (a.running || a.own) a.label else "${a.label} · en pausa", style = Small.copy(color = a.kind.tint(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp))
@@ -147,7 +149,7 @@ private fun TimerExpanded(a: IslandActivity.Timer, now: Long, onAction: (() -> U
             else Text(if (a.running) "En curso" else "En pausa", style = Big.copy(fontSize = 26.sp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            a.onOpen?.let { open -> PillButton("Abrir") { onAction(open) } }
+            a.onOpen?.let { open -> PillButton("Abrir") { onOpen(open) } }
             a.actions.forEach { act ->
                 val primary = act.icon == ActionIcon.START || act.icon == ActionIcon.STOP
                 RoundButton(
@@ -206,7 +208,7 @@ private fun DownloadExpanded(a: IslandActivity.Download, showPercent: Boolean) {
 }
 
 @Composable
-private fun RecordingExpanded(a: IslandActivity.Recording, now: Long, onAction: (() -> Unit) -> Unit) {
+private fun RecordingExpanded(a: IslandActivity.Recording, now: Long, onAction: (() -> Unit) -> Unit, onOpen: (() -> Unit) -> Unit) {
     val pulse by rememberInfiniteTransition(label = "rec").animateFloat(
         0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "recA",
     )
@@ -215,19 +217,19 @@ private fun RecordingExpanded(a: IslandActivity.Recording, now: Long, onAction: 
         Box(Modifier.size(14.dp).graphicsLayer { alpha = if (paused) 0.5f else pulse }.clip(CircleShape).background(a.kind.tint()))
         Text(if (paused) "En pausa" else a.label, style = Title, modifier = Modifier.weight(1f))
         Text(IslandFormat.clock(a.pausedAtMs ?: (now - a.since), false), style = Big.copy(fontSize = 18.sp))
-        a.onOpen?.let { open -> PillButton("Abrir") { onAction(open) } }
+        a.onOpen?.let { open -> PillButton("Abrir") { onOpen(open) } }
     }
 }
 
 @Composable
-private fun NotificationExpanded(a: IslandActivity.Notification, onAction: (() -> Unit) -> Unit) {
+private fun NotificationExpanded(a: IslandActivity.Notification, onAction: (() -> Unit) -> Unit, onOpen: (() -> Unit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         AppIcon(a.appIcon, 44.dp)
         Column(Modifier.weight(1f)) {
             Text("${a.appName} · ${a.title}", style = Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(a.text.ifBlank { a.title }, style = Title.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        a.onOpen?.let { open -> PillButton("Abrir") { onAction(open) } }
+        a.onOpen?.let { open -> PillButton("Abrir") { onOpen(open) } }
     }
 }
 

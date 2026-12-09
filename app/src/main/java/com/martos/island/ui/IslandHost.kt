@@ -247,7 +247,13 @@ fun IslandHost(
                         val (cw, ch) = IslandGeometry.size(m, a, settings, screenW)
                         Box(Modifier.requiredSize(cw.dp, ch.dp)) {
                         if (m == Mode.EXPANDED) {
-                            ExpandedContent(a, now, topPad = (h + 4).dp, showPercent = settings.showPercent, mediaColor = androidx.compose.ui.graphics.Color(settings.mediaColorArgb)) { run ->
+                            ExpandedContent(a, now, topPad = (h + 4).dp, showPercent = settings.showPercent, mediaColor = androidx.compose.ui.graphics.Color(settings.mediaColorArgb),
+                                onOpen = { run ->
+                                    run()
+                                    ui.onOpenedApp()
+                                    if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                            ) { run ->
                                 run()
                                 ui.onInteraction()
                                 if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)

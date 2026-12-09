@@ -23,6 +23,12 @@ class IslandUiStateTest {
         ui.onTap(); assertEquals(Mode.COMPACT, ui.mode.value)
     }
 
+    @Test fun opening_an_app_collapses_the_island() {
+        ui.onState(IslandState(media, null)); ui.onTap()
+        ui.onOpenedApp()
+        assertEquals(Mode.COMPACT, ui.mode.value)
+    }
+
     @Test fun auto_collapses_after_timeout() {
         ui.onState(IslandState(media, null)); ui.onTap()
         t = 4001

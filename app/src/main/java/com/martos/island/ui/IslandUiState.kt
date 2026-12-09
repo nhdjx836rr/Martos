@@ -49,6 +49,11 @@ class IslandUiState(private val now: () -> Long) {
         if (_mode.value == Mode.EXPANDED) _mode.value = Mode.COMPACT
     }
 
+    /** Al llevarte a otra app (música, reloj, mensajes…) la isla se recoge sola. */
+    fun onOpenedApp() {
+        if (_mode.value == Mode.EXPANDED) _mode.value = Mode.COMPACT
+    }
+
     fun tick(collapseAfterMs: Long) {
         if (_mode.value == Mode.EXPANDED && now() - lastInteraction > collapseAfterMs) _mode.value = Mode.COMPACT
     }
