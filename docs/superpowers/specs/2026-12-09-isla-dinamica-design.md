@@ -103,3 +103,43 @@ tocarla y que se puede personalizar a fondo desde la app. Después llegará un
 - Cómo detectar el cronómetro o temporizador de la app Reloj (por la notificación
   de `com.google.android.deskclock`).
 - Cómo detectar pantalla completa para ocultar la isla.
+
+## Decisiones visuales validadas con la maqueta (2026-12-09)
+
+Maqueta interactiva: https://claude.ai/artifact/PnXxZVtVNcBCiANWZKthz7
+
+- **Zona segura:** en reposo y en compacta, la isla no puede pasar de 168 dp de
+  ancho, centrada en la cámara, para no tapar la hora ni los iconos de la barra
+  de estado. El ajuste de ancho se acota a ese máximo.
+- **Tamaños por defecto:** reposo 84 × 30 dp (casi un anillo alrededor de la
+  cámara). Compacta = min(max(ancho + 64, 132), 168). Expandida = ancho de
+  pantalla − 30 dp, con alto según el contenido.
+- **Rangos de los ajustes:** ancho 60–140, alto 24–40, esquinas 0–50 %
+  (sustituyen a los de la Task 3 del plan).
+- **Expandida:** tapa la barra de estado mientras está abierta. Es aceptado.
+- **Música:** carátula real en la compacta (alto − 12 dp, esquinas de 5 dp) y en
+  la expandida (60 dp, esquinas de 14 dp, sombra), más un ecualizador animado
+  que se pausa con la música.
+- **Animación de intercambio** (tocar la burbuja secundaria):
+  1. Salida, 200 ms: el contenido se desliza −18 dp, escala 0,86, desenfoque
+     4 px y opacidad 0; la burbuja se mete en la isla (−42 dp, escala 0,25).
+  2. Se cambia la actividad principal; el tamaño anima con el resorte elegido.
+  3. Entrada, 500–600 ms: la isla se aplasta y rebota (1,1/0,82 → 0,96/1,06 → 1);
+     el contenido entra desde +22 dp y se enfoca; la burbuja sale con rebote
+     (escala 1,15 → 0,96 → 1).
+  - Los toques se ignoran mientras dura.
+  - Al terminar, ninguna animación de entrada se vuelve a lanzar (evita el
+    parpadeo).
+- **Estilos de animación:**
+  - Resorte: cubic-bezier(.34,1.45,.5,1), 560 ms.
+  - Suave: cubic-bezier(.4,0,.2,1), 420 ms.
+  - Rápida: cubic-bezier(.2,.9,.3,1.1), 240 ms.
+- **Iconos:** de línea redondeada, sin emojis. Un color de acento por tipo:
+  - llamada #34C759;
+  - cronómetro #FFB366;
+  - mapas #6EA8FF;
+  - música #A99CFF;
+  - carga #4ADE80;
+  - mensaje #6EE7A8.
+- **Colores de la isla:** negro, grafito, índigo, océano, bosque y vino, más un
+  borde brillante opcional.
