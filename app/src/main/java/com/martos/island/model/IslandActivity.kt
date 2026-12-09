@@ -42,6 +42,10 @@ sealed interface IslandActivity {
         /** Tiempo acumulado mientras estaba en pausa (solo cronómetro propio). */
         val pausedElapsedMs: Long = 0,
         override val actions: List<IslandAction> = emptyList(), override val expiresAt: Long? = null,
+        /** false = la app no nos deja leer su tiempo: se enseña "En curso" en vez de un tiempo inventado. */
+        val timeKnown: Boolean = true,
+        /** Abre la app de origen (Reloj). */
+        val onOpen: (() -> Unit)? = null,
     ) : IslandActivity { override val kind get() = Kind.TIMER }
 
     data class Navigation(
@@ -72,6 +76,9 @@ sealed interface IslandActivity {
         override val key: String, override val updatedAt: Long, override val sourcePackage: String?,
         val label: String, val since: Long,
         override val actions: List<IslandAction> = emptyList(), override val expiresAt: Long? = null,
+        /** En pausa: el tiempo grabado, quieto. null = grabando. */
+        val pausedAtMs: Long? = null,
+        val onOpen: (() -> Unit)? = null,
     ) : IslandActivity { override val kind get() = Kind.RECORDING }
 
     data class Notification(

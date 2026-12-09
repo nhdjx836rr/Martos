@@ -89,11 +89,11 @@ fun compactText(a: IslandActivity, now: Long, showPercent: Boolean = true): Stri
         a.type == SystemType.HEADPHONES -> "Cascos"
         else -> a.label
     }
-    is IslandActivity.Timer -> IslandFormat.clock(IslandFormat.timerMillis(a, now), tenths = false)
+    is IslandActivity.Timer -> if (!a.timeKnown) (if (a.running) "En curso" else "Pausa") else IslandFormat.clock(IslandFormat.timerMillis(a, now), tenths = false)
     is IslandActivity.Call -> a.ongoingSince?.let { IslandFormat.clock(now - it, tenths = false) } ?: "Llamada"
     is IslandActivity.Alarm -> "Alarma"
     is IslandActivity.Navigation -> a.distance ?: "Ruta"
-    is IslandActivity.Recording -> IslandFormat.clock(now - a.since, tenths = false)
+    is IslandActivity.Recording -> IslandFormat.clock(a.pausedAtMs ?: (now - a.since), tenths = false)
     is IslandActivity.Notification -> a.title
     is IslandActivity.Media -> a.title
 }

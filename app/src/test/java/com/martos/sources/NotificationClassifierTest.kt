@@ -12,13 +12,13 @@ class NotificationClassifierTest {
         pkg: String = "com.example", category: String? = null, title: String? = "Título", text: String? = "Texto",
         ongoing: Boolean = false, chrono: Boolean = false, countDown: Boolean = false, whenMs: Long = 1_000,
         progress: Int = 0, max: Int = 0, indeterminate: Boolean = false, actions: List<String> = emptyList(),
-        importance: Int = 3, silentUpdate: Boolean = false, fromSweep: Boolean = false,
+        importance: Int = 3, silentUpdate: Boolean = false, fromSweep: Boolean = false, channel: String? = null,
     ) = NotifInfo(
         key = "k", pkg = pkg, appName = "App", category = category, title = title, text = text, ongoing = ongoing,
         usesChronometer = chrono, chronometerCountDown = countDown, whenMs = whenMs,
         progress = progress, progressMax = max, progressIndeterminate = indeterminate,
         actions = actions.map { it to {} }, onOpen = {}, postedAt = 500,
-        importance = importance, silentUpdate = silentUpdate, fromSweep = fromSweep,
+        importance = importance, silentUpdate = silentUpdate, fromSweep = fromSweep, channelId = channel,
     )
 
     private fun classify(info: NotifInfo, blocked: Set<String> = emptySet()) = NotificationClassifier.classify(info, blocked, now = 10_000)
@@ -147,10 +147,9 @@ class NotificationClassifierTest {
     }
 
 
-    @Test fun a_running_clock_notice_shows_even_when_its_time_cannot_be_read() {
-        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "Cronómetro", text = null)) as IslandActivity.Timer
-        assertEquals("Cronómetro", a.label)
-        assertEquals(500L, a.baseElapsed) // cuenta desde que apareció el aviso
+    @Test fun a_clock_notice_without_a_readable_time_shows_no_invented_time() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "", text = null)) as IslandActivity.Timer
+        assertEquals(false, a.timeKnown)
     }
 
     @Test fun a_clock_timer_with_alarm_category_and_a_countdown_is_a_timer_not_an_alarm() {
@@ -174,5 +173,54 @@ class NotificationClassifierTest {
 
     @Test fun a_snoozed_alarm_notice_is_not_shown_as_a_stopwatch() {
         assertNull(classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "Alarma pospuesta", text = "Hasta las 7:40").copy(visibleElapsedMs = 460_000)))
+    }
+
+    // Informe real (Pixel 9, Android 17): la Grabadora manda su aviso fijo con categoría "transport" y sin título.
+    @Test fun the_recorder_notice_with_transport_category_is_a_recording() {
+        val a = classify(n(pkg = NotificationClassifier.RECORDER, category = "transport", ongoing = true, title = ""))
+        assertTrue(a is IslandActivity.Recording)
+    }
+
+    @Test fun the_recorder_uses_the_time_it_shows() {
+        val a = classify(n(pkg = NotificationClassifier.RECORDER, category = "transport", ongoing = true).copy(visibleElapsedMs = 65_000)) as IslandActivity.Recording
+        assertEquals(10_000L - 65_000L, a.since)
+    }
+
+    @Test fun a_paused_recording_freezes_at_its_time() {
+        val a = classify(n(pkg = NotificationClassifier.RECORDER, category = "transport", ongoing = true, actions = listOf("Reanudar", "Guardar")).copy(visibleElapsedMs = 65_000)) as IslandActivity.Recording
+        assertEquals(65_000L, a.pausedAtMs)
+    }
+
+    @Test fun a_paused_stopwatch_stops_at_the_time_it_shows() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "", actions = listOf("Iniciar", "Restablecer")).copy(visibleElapsedMs = 42_000)) as IslandActivity.Timer
+        assertEquals(false, a.running)
+        assertEquals(42_000L, com.martos.island.ui.IslandFormat.timerMillis(a, now = 99_999))
+    }
+
+    @Test fun a_running_stopwatch_keeps_counting_from_the_time_it_shows() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "", actions = listOf("Pausar", "Vuelta")).copy(visibleElapsedMs = 42_000)) as IslandActivity.Timer
+        assertEquals(true, a.running)
+        assertEquals(false, a.countDown)
+        assertEquals(43_000L, com.martos.island.ui.IslandFormat.timerMillis(a, now = 11_000))
+    }
+
+    @Test fun a_clock_timer_is_recognised_by_its_channel_and_counts_down() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "", channel = "Timers", actions = listOf("Pausar", "+1:00")).copy(visibleElapsedMs = 30_000)) as IslandActivity.Timer
+        assertEquals(true, a.countDown)
+        assertEquals("Temporizador", a.label)
+        assertEquals(29_000L, com.martos.island.ui.IslandFormat.timerMillis(a, now = 11_000))
+    }
+
+    @Test fun a_paused_timer_shows_the_time_left_without_moving() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, title = "", actions = listOf("Reanudar", "+1:00")).copy(visibleElapsedMs = 30_000)) as IslandActivity.Timer
+        assertEquals(true, a.countDown)
+        assertEquals(30_000L, com.martos.island.ui.IslandFormat.timerMillis(a, now = 99_999))
+    }
+
+    @Test fun clock_and_recorder_can_be_opened_from_the_island() {
+        val t = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true, chrono = true)) as IslandActivity.Timer
+        assertTrue(t.onOpen != null)
+        val r = classify(n(pkg = NotificationClassifier.RECORDER, category = "transport", ongoing = true)) as IslandActivity.Recording
+        assertTrue(r.onOpen != null)
     }
 }

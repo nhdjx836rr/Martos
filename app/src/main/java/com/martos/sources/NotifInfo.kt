@@ -31,4 +31,6 @@ data class NotifInfo(
     val customChronoCountDown: Boolean = false,
     /** Tiempo que el aviso enseña como texto ("01:05"), si no hay otra forma de saberlo. */
     val visibleElapsedMs: Long? = null,
+    /** Canal del aviso (el Reloj usa uno para cronómetro y otro para temporizadores). */
+    val channelId: String? = null,
 )

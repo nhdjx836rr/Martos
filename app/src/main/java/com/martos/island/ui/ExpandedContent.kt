@@ -78,7 +78,7 @@ fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boole
             is IslandActivity.Alarm -> RowWithActions(IslandIcons.Alarm, a.kind.tint(), "Alarma", a.label, a.actions, onAction)
             is IslandActivity.Navigation -> NavigationExpanded(a)
             is IslandActivity.Download -> DownloadExpanded(a, showPercent)
-            is IslandActivity.Recording -> RecordingExpanded(a, now)
+            is IslandActivity.Recording -> RecordingExpanded(a, now, onAction)
             is IslandActivity.Notification -> NotificationExpanded(a, onAction)
             is IslandActivity.SystemState -> if (a.type == SystemType.FLASHLIGHT && a.onLevel != null) TorchExpanded(a, showPercent, onAction) else RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Sistema", a.label, a.actions, onAction)
         }
@@ -138,10 +138,12 @@ private fun ChargingExpanded(a: IslandActivity.Charging) {
 private fun TimerExpanded(a: IslandActivity.Timer, now: Long, onAction: (() -> Unit) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(a.label, style = Small.copy(color = a.kind.tint(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp))
-            Text(IslandFormat.clock(IslandFormat.timerMillis(a, now), tenths = !a.countDown), style = Big.copy(fontSize = 34.sp))
+            Text(if (a.running || a.own) a.label else "${a.label} · en pausa", style = Small.copy(color = a.kind.tint(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp))
+            if (a.timeKnown) Text(IslandFormat.clock(IslandFormat.timerMillis(a, now), tenths = !a.countDown && a.running), style = Big.copy(fontSize = 34.sp))
+            else Text(if (a.running) "En curso" else "En pausa", style = Big.copy(fontSize = 26.sp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            a.onOpen?.let { open -> PillButton("Abrir") { onAction(open) } }
             a.actions.forEach { act ->
                 val primary = act.icon == ActionIcon.START || act.icon == ActionIcon.STOP
                 RoundButton(
@@ -200,14 +202,16 @@ private fun DownloadExpanded(a: IslandActivity.Download, showPercent: Boolean) {
 }
 
 @Composable
-private fun RecordingExpanded(a: IslandActivity.Recording, now: Long) {
+private fun RecordingExpanded(a: IslandActivity.Recording, now: Long, onAction: (() -> Unit) -> Unit) {
     val pulse by rememberInfiniteTransition(label = "rec").animateFloat(
         0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "recA",
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(14.dp).graphicsLayer { alpha = pulse }.clip(CircleShape).background(a.kind.tint()))
-        Text(a.label, style = Title, modifier = Modifier.weight(1f))
-        Text(IslandFormat.clock(now - a.since, false), style = Big.copy(fontSize = 18.sp))
+        val paused = a.pausedAtMs != null
+        Box(Modifier.size(14.dp).graphicsLayer { alpha = if (paused) 0.5f else pulse }.clip(CircleShape).background(a.kind.tint()))
+        Text(if (paused) "En pausa" else a.label, style = Title, modifier = Modifier.weight(1f))
+        Text(IslandFormat.clock(a.pausedAtMs ?: (now - a.since), false), style = Big.copy(fontSize = 18.sp))
+        a.onOpen?.let { open -> PillButton("Abrir") { onAction(open) } }
     }
 }
 

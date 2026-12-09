@@ -19,6 +19,8 @@ data class IslandDiagnostics(
     val live: List<String> = emptyList(),
     /** Últimas notificaciones de cualquier app y qué decidió la isla con cada una. */
     val recent: List<String> = emptyList(),
+    /** Ficha completa del último aviso del Reloj y de la Grabadora (canal, vistas, textos, datos). */
+    val details: List<String> = emptyList(),
     val volumeKeys: Int = 0,
     val volumeKept: Int = 0,
 ) {
@@ -47,12 +49,22 @@ data class IslandDiagnostics(
             appendLine("Últimas notificaciones:")
             recent.forEach { appendLine("· $it") }
         }
+        if (details.isNotEmpty()) {
+            appendLine("Detalle:")
+            details.forEach { appendLine("· $it") }
+        }
         append("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MODEL}")
     }
 
     fun withVolumeKey(kept: Boolean) = copy(volumeKeys = volumeKeys + 1, volumeKept = volumeKept + if (kept) 1 else 0)
 
     fun withRecent(entry: String): IslandDiagnostics = copy(recent = (listOf(entry) + recent).take(10))
+
+    /** Guarda la última ficha de cada app (Reloj, Grabadora). */
+    fun withDetail(entry: String): IslandDiagnostics {
+        val app = entry.substringBefore(':')
+        return copy(details = (listOf(entry) + details.filter { it.substringBefore(':') != app }).take(3))
+    }
 
     /** Añade un aviso fijo al principio; si la app ya estaba, sustituye su entrada. Guarda 4. */
     fun withOngoing(entry: String): IslandDiagnostics {

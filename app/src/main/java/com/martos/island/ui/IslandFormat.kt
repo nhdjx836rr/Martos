@@ -14,6 +14,7 @@ object IslandFormat {
 
     /** Nunca negativo: justo al arrancar el reloj de la isla puede ir unos ms por detrás. */
     fun timerMillis(t: IslandActivity.Timer, now: Long): Long = when {
+        t.countDown && !t.running -> t.pausedElapsedMs
         t.countDown -> t.baseElapsed - now
         t.running -> t.pausedElapsedMs + (now - t.baseElapsed)
         else -> t.pausedElapsedMs

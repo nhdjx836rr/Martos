@@ -106,31 +106,65 @@ class IslandNotificationListener : NotificationListenerService() {
         }
     }
 
-    /**
-     * El Reloj dibuja el cronómetro en su propia vista, sin pasar el tiempo en el aviso.
-     * Montamos esa vista aquí (API pública RemoteViews.apply) y leemos su Chronometer.
-     * Devuelve (inicio o fin en hora de reloj, cuenta atrás).
-     */
-    private fun customChrono(n: Notification): Pair<Long, Boolean>? = runCatching {
-        val rv = n.contentView ?: n.bigContentView ?: return@runCatching null
-        val root = rv.apply(this, android.widget.FrameLayout(this))
-        val c = findChronometer(root) ?: return@runCatching null
-        val wall = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - c.base)
-        wall to c.isCountDown
-    }.getOrNull()
+    /** Lo que se ve en el aviso: cronómetro (si lo hay) y textos, de su vista propia o de la plantilla rehecha. */
+    private class Seen(val chrono: Pair<Long, Boolean>?, val texts: List<String>, val source: String, val error: String?)
 
-    /** El tiempo que el aviso enseña escrito: en su título/texto o en su propia vista. */
-    private fun visibleTime(n: Notification): Long? {
+    /**
+     * El Reloj y la Grabadora no siempre pasan el tiempo en los datos del aviso: lo dibujan.
+     * Montamos sus vistas (API pública RemoteViews.apply) y, si no traen vista propia,
+     * rehacemos la plantilla estándar (Notification.Builder.recoverBuilder) para leer lo mismo que ves tú.
+     */
+    private fun seen(n: Notification): Seen {
+        var error: String? = null
+        val own = listOfNotNull(n.contentView, n.bigContentView, n.headsUpContentView)
+        val rebuilt = if (own.isNotEmpty()) emptyList() else runCatching {
+            val b = Notification.Builder.recoverBuilder(this, n)
+            listOfNotNull(b.createContentView(), b.createBigContentView(), b.createHeadsUpContentView())
+        }.onFailure { error = "plantilla: ${it.javaClass.simpleName} ${it.message.orEmpty().take(60)}" }.getOrDefault(emptyList())
+        var chrono: Pair<Long, Boolean>? = null
+        val texts = ArrayList<String>()
+        for (rv in own + rebuilt) {
+            runCatching {
+                val root = rv.apply(this, android.widget.FrameLayout(this))
+                if (chrono == null) findChronometer(root)?.let { c ->
+                    chrono = (System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - c.base)) to c.isCountDown
+                }
+                collectTexts(root, texts)
+            }.onFailure { error = "vista: ${it.javaClass.simpleName} ${it.message.orEmpty().take(60)}" }
+        }
+        val source = if (own.isNotEmpty()) "propia" else if (rebuilt.isNotEmpty()) "plantilla" else "ninguna"
+        return Seen(chrono, texts.map { it.trim() }.filter { it.isNotEmpty() }.distinct(), source, error)
+    }
+
+    /** El tiempo escrito: en título, texto o subtexto, o en lo que dibuja el aviso. */
+    private fun visibleTime(n: Notification, seen: Seen): Long? {
         val e = n.extras
         listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT).forEach { k ->
             NotifSignals.parseClock(e.getCharSequence(k)?.toString())?.let { return it }
         }
-        return runCatching {
-            val rv = n.contentView ?: n.bigContentView ?: return@runCatching null
-            val texts = ArrayList<String>()
-            collectTexts(rv.apply(this, android.widget.FrameLayout(this)), texts)
-            texts.firstNotNullOfOrNull { NotifSignals.parseClock(it) }
-        }.getOrNull()
+        return seen.texts.firstNotNullOfOrNull { NotifSignals.parseClock(it) }
+    }
+
+    /** Ficha del aviso para el informe: así se ve cómo manda el tiempo cada versión de Android. */
+    @Suppress("DEPRECATION")
+    private fun detail(appName: String, n: Notification, seen: Seen): String {
+        val e = n.extras
+        val extras = e.keySet().sorted().joinToString(", ") { k ->
+            val v = e.get(k)
+            val shown = when (v) {
+                null -> "null"
+                is CharSequence -> "\"" + v.toString().take(30) + "\""
+                is Number, is Boolean -> v.toString()
+                is android.os.Bundle -> "Bundle" + v.keySet().sorted()
+                is Array<*> -> "${v.javaClass.componentType?.simpleName}[${v.size}]"
+                else -> v.javaClass.simpleName
+            }
+            "${k.removePrefix("android.")}=$shown"
+        }
+        val c = seen.chrono?.let { (start, down) -> "crono ${(System.currentTimeMillis() - start) / 1000}s${if (down) " atrás" else ""}" } ?: "sin crono"
+        return "$appName: canal ${n.channelId} · vista ${seen.source} · $c · textos ${seen.texts.take(6)}" +
+            " · botones ${n.actions.orEmpty().map { it.title }} · when ${(System.currentTimeMillis() - n.`when`) / 1000}s" +
+            (seen.error?.let { " · error $it" } ?: "") + " · extras {$extras}"
     }
 
     private fun collectTexts(v: android.view.View, out: MutableList<String>) {
@@ -185,11 +219,18 @@ class IslandNotificationListener : NotificationListenerService() {
             silentUpdate = silentUpdate,
             fromSweep = fromSweep,
             appIcon = iconOf(packageName),
+            channelId = n.channelId,
         ).let { info ->
-            val chrono = if (packageName in CUSTOM_VIEW_APPS) customChrono(n) else null
-            val withChrono = if (chrono == null) info else info.copy(customChronoStart = chrono.first, customChronoCountDown = chrono.second)
-            if (packageName != NotificationClassifier.DESKCLOCK || chrono != null || withChrono.usesChronometer) withChrono
-            else withChrono.copy(visibleElapsedMs = visibleTime(n))
+            if (packageName !in CUSTOM_VIEW_APPS) return@let info
+            val seen = seen(n)
+            if (packageName != NotificationClassifier.SYSTEMUI) {
+                val d = detail(info.appName, n, seen)
+                com.martos.island.IslandDiagnostics.update { it.withDetail(d) }
+            }
+            info.copy(
+                customChronoStart = seen.chrono?.first, customChronoCountDown = seen.chrono?.second ?: false,
+                visibleElapsedMs = visibleTime(n, seen),
+            )
         }
     }
 }
