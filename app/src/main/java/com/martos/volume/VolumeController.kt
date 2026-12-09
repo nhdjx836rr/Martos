@@ -42,14 +42,18 @@ class VolumeController(
     private var view: View? = null
     private var hideJob: Job? = null
     private var repeatJob: Job? = null
-    private var fitted: Pair<Int, Int>? = null
+    private var resizeJob: Job? = null
+
+    private val sizer = WindowSizer()
 
     /** La ventana mide lo que la barra (y el menú): el resto de la pantalla sigue respondiendo a los toques. */
     private fun onContentSize(w: Int, h: Int) {
         val margin = (16 * context.resources.displayMetrics.density).toInt()
-        val size = VolumeLogic.fit(w, h, margin) ?: return
-        if (size == fitted) return
-        fitted = size
+        sizer.onContent(VolumeLogic.fit(w, h, margin), state.visible)?.let(::resize)
+    }
+
+    /** Solo con la barra escondida (ver [WindowSizer]): así nunca da botes al entrar. */
+    private fun resize(size: Pair<Int, Int>) {
         params.width = size.first
         params.height = size.second
         view?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
@@ -71,16 +75,20 @@ class VolumeController(
         settings = s
         val d = context.resources.displayMetrics.density
         val w = VolumeLogic.window(s)
-        params.width = if (w.widthDp == VolumeWindow.FULL) WindowManager.LayoutParams.MATCH_PARENT else (w.widthDp * d).toInt()
-        params.height = (w.heightDp * d).toInt()
+        // Solo vuelve al tamaño base si cambia el tipo de barra; si no, se queda ajustada y no da botes.
+        val newKind = sizer.onWindow(w, s.volumeLeft)
+        if (newKind) {
+            params.width = if (w.widthDp == VolumeWindow.FULL) WindowManager.LayoutParams.MATCH_PARENT else (w.widthDp * d).toInt()
+            params.height = (w.heightDp * d).toInt()
+        }
         params.x = 0
         when (w.place) {
             VolumeWindow.Place.SIDE -> { params.gravity = Gravity.CENTER_VERTICAL or (if (s.volumeLeft) Gravity.START else Gravity.END); params.y = 0 }
             VolumeWindow.Place.BOTTOM -> { params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; params.y = 0 }
             VolumeWindow.Place.TOP -> { params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; params.y = (topCenterYPx - 20 * d).toInt() }
         }
-        fitted = null
         view?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
+        if (newKind && !state.visible) sizer.onHidden()?.let(::resize)
         // La ventana se prepara ya (transparente y sin tocar): el primer clic solo tiene que animar.
         if (s.volumeEnabled) ensureView() else hide()
     }
@@ -154,6 +162,12 @@ class VolumeController(
         state.menuOpen = false
         setTouchable(false)
         // Se deja visible pero vacía y sin tocar: así la siguiente entrada anima desde el primer frame.
+        // Cuando ya ha salido del todo, se ajusta el tamaño que quedara pendiente.
+        resizeJob?.cancel()
+        resizeJob = scope.launch {
+            delay(300)
+            if (!state.visible) sizer.onHidden()?.let(::resize)
+        }
     }
 
     private fun setTouchable(on: Boolean) {
