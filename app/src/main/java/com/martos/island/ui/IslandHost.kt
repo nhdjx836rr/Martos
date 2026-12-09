@@ -122,7 +122,7 @@ fun IslandHost(
     val (floorW, floorH) = IslandGeometry.floor(settings)
     val w = animateIslandDp(targetW.dp, settings, floor = floorW.dp)
     val hh = animateIslandDp(targetH.dp, settings, floor = floorH.dp)
-    val r by animateDpAsState(targetR.dp, spec, label = "r")
+    val r by animateDpAsState(targetR.dp, if (mode == Mode.EXPANDED) spec else closeSpecFor(settings.animStyle, settings.animSpeed), label = "r")
     val atRest = IslandGeometry.hiddenAtRest(settings, mode)
     // Sin "Siempre visible", primero se mete en la cámara y luego se desvanece.
     val hideAlpha by animateFloatAsState(
@@ -143,7 +143,7 @@ fun IslandHost(
     LaunchedEffect(mode) {
         val changed = lastMode != mode
         lastMode = mode
-        if (!changed || !squishesOnResize(settings.animStyle) || phase != SwapPhase.NONE) return@LaunchedEffect
+        if (!changed || !squishesOnResize(settings.animStyle, opening = mode == Mode.EXPANDED) || phase != SwapPhase.NONE) return@LaunchedEffect
         launch { sx.animateTo(1f, keyframes { durationMillis = 560; 1f at 0; 0.9f at 140; 1.06f at 300; 0.98f at 440; 1f at 560 }) }
         sy.animateTo(1f, keyframes { durationMillis = 560; 1f at 0; 1.12f at 140; 0.94f at 300; 1.02f at 440; 1f at 560 })
     }
@@ -290,8 +290,9 @@ fun IslandHost(
 private fun animateIslandDp(target: androidx.compose.ui.unit.Dp, settings: IslandSettings, floor: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
     val anim = remember { Animatable(target, androidx.compose.ui.unit.Dp.VectorConverter) }
     LaunchedEffect(target, settings.animStyle, settings.animSpeed) {
-        // Rebota al abrirse y al cerrarse; el suelo evita que al rebotar se vea la cámara.
-        anim.animateTo(target, animationSpecFor(settings.animStyle, settings.animSpeed))
+        // Rebota al abrirse; al cerrarse va suave desde donde esté (sin chocar contra el suelo).
+        val opening = target > anim.value
+        anim.animateTo(target, if (opening) animationSpecFor(settings.animStyle, settings.animSpeed) else closeSpecFor(settings.animStyle, settings.animSpeed))
     }
     return maxOf(anim.value, floor)
 }

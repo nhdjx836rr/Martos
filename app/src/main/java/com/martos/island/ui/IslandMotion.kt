@@ -16,6 +16,18 @@ fun <T> animationSpecFor(style: AnimStyle, speed: Float): FiniteAnimationSpec<T>
     AnimStyle.JELLY -> spring(dampingRatio = 0.62f, stiffness = 320f * speed * speed)
 }
 
-/** Gelatina: además del tamaño, la isla se aplasta y estira al abrirse y cerrarse. */
-fun squishesOnResize(style: AnimStyle): Boolean = style == AnimStyle.JELLY
+/**
+ * Al cerrarse la isla va directa y suave desde donde esté hasta su sitio, sin rebotar:
+ * un resorte que rebota al encoger choca contra el tamaño mínimo y hace "tac, tac".
+ */
+fun <T> closeSpecFor(style: AnimStyle, speed: Float): FiniteAnimationSpec<T> = when (style) {
+    AnimStyle.SMOOTH -> tween((420 / speed).toInt(), easing = FastOutSlowInEasing)
+    else -> {
+        val open = animationSpecFor<T>(style, speed) as androidx.compose.animation.core.SpringSpec<T>
+        spring(dampingRatio = 1f, stiffness = maxOf(open.stiffness, 380f * speed * speed))
+    }
+}
+
+/** Gelatina: además del tamaño, la isla se aplasta y estira (solo al abrirse; al cerrarse va suave). */
+fun squishesOnResize(style: AnimStyle, opening: Boolean = true): Boolean = style == AnimStyle.JELLY && opening
 
