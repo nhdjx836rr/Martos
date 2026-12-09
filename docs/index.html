@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Martos · Isla para tu Pixel</title>
+<meta name="claude:search" content="Página de descarga de Martos, una app gratuita para Android que añade una isla dinámica sobre la cámara y una barra de volumen personalizable. Fondo negro con puntos flotando, el logo de la M, un vídeo de presentación y un botón grande para descargar el APK. Estilo landing minimalista y futurista.">
+<meta name="description" content="Martos: una isla dinámica y una barra de volumen a tu estilo para tu Pixel. Gratis.">
+<link rel="icon" href="logo/martos-logo.svg">
+<style>
+/* VOICE occasion: a quiet product launch
+   IDEA a keynote stage at night: black, a few stars, one object lit
+   PICTURE the launch film playing in a phone-shaped frame, floating dots behind
+   COLOUR black ground, white type, one soft violet glow #7c6cff
+   TYPE Inter Display (system, falls back to system-ui)
+   LAYOUT laptop: words left, film right; phone: logo, words, button, film, steps */
+:root{color-scheme:dark;--ink:#f4f4f6;--mute:#9b9ba6;--line:#26262b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#000;color:var(--ink)}
+body{font:17px/1.55 "Inter Display",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:clamp(28px,6vw,72px) max(5vw,18px) 40px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,6vw,80px);align-items:center;min-height:min(88svh,860px)}
+.logo{width:76px;height:76px;border-radius:20px;background:#000;box-shadow:0 0 0 1px #ffffff1f,0 0 80px -10px #7c6cff99}
+h1{font-size:clamp(52px,9vw,104px);line-height:1;letter-spacing:-.045em;font-weight:600;margin:28px 0 14px}
+.lead{font-size:clamp(20px,2.4vw,26px);color:#c9c9d2;line-height:1.3;margin:0 0 32px;max-width:24ch;letter-spacing:-.01em}
+.dl{display:inline-flex;align-items:center;gap:12px;background:#fff;color:#000;text-decoration:none;font-weight:600;font-size:19px;padding:18px 30px;border-radius:999px;transition:transform .25s cubic-bezier(.3,1.4,.5,1),box-shadow .25s;box-shadow:0 0 0 0 #7c6cff00}
+.dl:hover{transform:scale(1.04);box-shadow:0 10px 50px -10px #7c6cffaa}
+.dl:focus-visible{outline:2px solid #b9a8ff;outline-offset:4px}
+.small{color:var(--mute);font-size:14px;margin-top:14px}
+.film{justify-self:center;width:min(100%,360px);aspect-ratio:9/16;border-radius:44px;padding:10px;background:linear-gradient(150deg,#2a2c31,#111214);box-shadow:inset 0 0 0 1.5px #3a3d44,0 40px 120px -40px #7c6cff88}
+.film video{width:100%;height:100%;border-radius:35px;object-fit:cover;display:block;background:#000}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:24px;overflow:hidden;margin:40px 0 72px}
+.feats div{background:#07070a;padding:26px}
+.feats b{display:block;font-size:20px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
+.feats span{color:var(--mute);font-size:15px}
+h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.035em;font-weight:600;margin:0 0 22px;line-height:1.05}
+ol{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:s}
+ol li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;color:#c9c9d2}
+ol li::before{content:counter(s);width:44px;height:44px;border-radius:50%;border:1px solid #ffffff2a;display:grid;place-items:center;font-weight:600;color:#fff}
+ol b{color:#fff;font-weight:600}
+footer{color:var(--mute);font-size:14px;margin-top:64px;padding-top:22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+footer a{color:#c9c9d2}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr);min-height:0;text-align:center}.lead{margin-inline:auto}.logo{margin:0 auto}.feats{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.dl{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <section class="hero">
+    <div>
+      <svg class="logo" viewBox="0 0 108 108" role="img" aria-label="Logo de Martos"><rect width="108" height="108" fill="#000"/><path fill="#fff" transform="translate(0,-1)" d="M31,75V35.5a2.5,2.5 0,0 1,4.3,-1.8L54,54.5l18.7,-20.8a2.5,2.5 0,0 1,4.3,1.8V75a2,2 0,0 1,-2,2h-8a2,2 0,0 1,-2,-2V56.2l-9.3,10.6a2.3,2.3 0,0 1,-3.4,0L43,56.2V75a2,2 0,0 1,-2,2h-8a2,2 0,0 1,-2,-2z"/></svg>
+      <h1>Martos</h1>
+      <p class="lead">Una isla viva sobre la cámara y un volumen a tu estilo. Para tu Pixel.</p>
+      <a class="dl" href="https://github.com/nhdjx836rr/Martos/releases/download/ultima/Martos.apk">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Descargar gratis
+      </a>
+      <p class="small">APK para Android 12 o superior · pensada para Pixel</p>
+    </div>
+    <div class="film"><video src="anuncio.mp4" autoplay muted loop playsinline aria-label="Vídeo de presentación de Martos"></video></div>
+  </section>
+
+  <section class="feats">
+    <div><b>Isla viva</b><span>Música, cronómetro, grabadora, linterna, mensajes, carga y llamadas, sobre la cámara.</span></div>
+    <div><b>Volumen nuevo</b><span>8 estilos, toca o arrastra para cambiarlo y mantén pulsado para sonido, vibración o silencio.</span></div>
+    <div><b>Todo a tu gusto</b><span>Tamaño, esquinas, colores, 6 animaciones, porcentajes y mucho más.</span></div>
+  </section>
+
+  <section>
+    <h2>Instálala en un minuto</h2>
+    <ol>
+      <li><span><b>Descarga el APK</b> con el botón de arriba y ábrelo. Si Android pregunta, permite instalar apps de tu navegador.</span></li>
+      <li><span><b>Abre Martos</b> y pulsa Activar en lo que falte. Si sale en gris, en la info de Martos toca ⋮ → Permitir ajustes restringidos.</span></li>
+      <li><span><b>Listo.</b> Pon música o sube el volumen y personalízala desde Isla y Volumen.</span></li>
+    </ol>
+  </section>
+
+  <footer><span>Martos · gratis y sin anuncios</span><a href="https://github.com/nhdjx836rr/Martos">Código en GitHub</a></footer>
+</main>
+<script>
+{
+const c=document.getElementById('sky'),x=c.getContext('2d'),R=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,dots=[];
+const size=()=>{const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+  const n=Math.round(Math.min(140,W*H/9000));let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+  dots=Array.from({length:n},()=>({x:r()*W,y:r()*H,z:.3+r()*.7,p:r()*6.28}))};
+const draw=t=>{x.clearRect(0,0,W,H);for(const d of dots){const y=((d.y-t*.012*d.z)%H+H)%H,xx=d.x+Math.sin(t/2600+d.p)*12*d.z,a=.12+.5*d.z*(.6+.4*Math.sin(t/900+d.p));
+  x.beginPath();x.arc(xx,y,.6+d.z*1.6,0,7);x.fillStyle=`rgba(255,255,255,${a})`;x.fill()}
+  if(!R)requestAnimationFrame(draw)};
+const ro=new ResizeObserver(size);ro.observe(document.body);size();requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
