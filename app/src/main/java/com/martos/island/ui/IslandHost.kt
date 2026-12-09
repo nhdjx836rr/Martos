@@ -252,7 +252,7 @@ fun IslandHost(
                                 if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             }
                         } else {
-                            CompactContent(a, h, now)
+                            CompactContent(a, h, now, IslandGeometry.compactSideDp(settings))
                         }
                         }
                     }

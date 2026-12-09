@@ -12,6 +12,9 @@ object IslandGeometry {
         else -> s.widthDp to s.heightDp
     }
 
+    /** Ancho de cada lado de la isla compacta, dejando libre el hueco de la cámara en el centro. */
+    fun compactSideDp(s: IslandSettings): Int = (s.compactWidthDp() - 2 * 9 - s.heightDp) / 2
+
     /** El rebote puede pasar las esquinas por debajo de 0, y una esquina negativa cierra la app. */
     fun corner(animatedDp: Float): Float = animatedDp.coerceAtLeast(0f)
 

@@ -20,6 +20,8 @@ class IslandNotificationListener : NotificationListenerService() {
     private val repo get() = IslandRepository.shared
     private val index = PublishedIndex()
     private val seen = HashSet<String>()
+    /** Cuándo vimos cada aviso por primera vez (la grabadora cuenta desde ahí). */
+    private val firstSeen = HashMap<String, Long>()
     @Volatile private var blocked: Set<String> = emptySet()
     private var media: MediaSource? = null
 
@@ -47,6 +49,7 @@ class IslandNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         seen.remove(sbn.key)
+        firstSeen.remove(sbn.key)
         index.remove(sbn.key)?.let { removeUnlessMessage(it) }
     }
 
@@ -94,6 +97,25 @@ class IslandNotificationListener : NotificationListenerService() {
         }
     }
 
+    /**
+     * El Reloj dibuja el cronómetro en su propia vista, sin pasar el tiempo en el aviso.
+     * Montamos esa vista aquí (API pública RemoteViews.apply) y leemos su Chronometer.
+     * Devuelve (inicio o fin en hora de reloj, cuenta atrás).
+     */
+    private fun customChrono(n: Notification): Pair<Long, Boolean>? = runCatching {
+        val rv = n.contentView ?: n.bigContentView ?: return@runCatching null
+        val root = rv.apply(this, android.widget.FrameLayout(this))
+        val c = findChronometer(root) ?: return@runCatching null
+        val wall = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - c.base)
+        wall to c.isCountDown
+    }.getOrNull()
+
+    private fun findChronometer(v: android.view.View): android.widget.Chronometer? = when (v) {
+        is android.widget.Chronometer -> v
+        is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findChronometer(v.getChildAt(it)) }
+        else -> null
+    }
+
     private val icons = HashMap<String, android.graphics.Bitmap?>()
 
     /** Icono de la app, guardado para no cargarlo en cada mensaje. */
@@ -128,11 +150,16 @@ class IslandNotificationListener : NotificationListenerService() {
                 label to { a.actionIntent?.let { send(it) }; Unit }
             },
             onOpen = n.contentIntent?.let { pi -> { send(pi) } },
-            postedAt = postTime,
+            postedAt = firstSeen.getOrPut(key) { postTime },
             importance = importanceOf(key),
             silentUpdate = silentUpdate,
             fromSweep = fromSweep,
             appIcon = iconOf(packageName),
-        )
+        ).let { info ->
+            val chrono = if (packageName in CUSTOM_VIEW_APPS) customChrono(n) else null
+            if (chrono == null) info else info.copy(customChronoStart = chrono.first, customChronoCountDown = chrono.second)
+        }
     }
 }
+
+private val CUSTOM_VIEW_APPS = setOf(NotificationClassifier.DESKCLOCK, NotificationClassifier.RECORDER, NotificationClassifier.SYSTEMUI)

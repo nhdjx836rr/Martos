@@ -43,6 +43,9 @@ import com.martos.island.model.ActionIcon
 import com.martos.island.model.ChargeEvent
 import com.martos.island.model.IslandAction
 import com.martos.island.model.IslandActivity
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import com.martos.island.model.SystemType
 import com.martos.island.model.Kind
 
 private val Dim = Color.White.copy(alpha = 0.62f)
@@ -53,7 +56,8 @@ private val Small = TextStyle(color = Dim, fontSize = 13.sp)
 /** Alto de la isla expandida para cada tipo (dp), como en la maqueta. */
 fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
     Kind.MEDIA -> 194; Kind.TIMER -> 124; Kind.CALL -> 112; Kind.ALARM -> 112; Kind.NAVIGATION -> 112
-    Kind.CHARGING -> 112; Kind.DOWNLOAD -> 112; Kind.RECORDING -> 104; Kind.NOTIFICATION -> 112; Kind.SYSTEM -> 96
+    Kind.CHARGING -> 112; Kind.DOWNLOAD -> 112; Kind.RECORDING -> 104; Kind.NOTIFICATION -> 112
+    Kind.SYSTEM -> if (a is IslandActivity.SystemState && a.onLevel != null) 150 else 96
 }
 
 /**
@@ -76,7 +80,7 @@ fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, onAction: (() -> U
             is IslandActivity.Download -> DownloadExpanded(a)
             is IslandActivity.Recording -> RecordingExpanded(a, now)
             is IslandActivity.Notification -> NotificationExpanded(a, onAction)
-            is IslandActivity.SystemState -> RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Sistema", a.label, a.actions, onAction)
+            is IslandActivity.SystemState -> if (a.type == SystemType.FLASHLIGHT && a.onLevel != null) TorchExpanded(a, onAction) else RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Sistema", a.label, a.actions, onAction)
         }
     }
 }
@@ -213,6 +217,21 @@ private fun NotificationExpanded(a: IslandActivity.Notification, onAction: (() -
         }
         a.onOpen?.let { open -> PillButton("Abrir") { onAction(open) } }
     }
+}
+
+/** Linterna: brillo con una barra que se arrastra, y botón para apagarla. */
+@Composable
+private fun TorchExpanded(a: IslandActivity.SystemState, onAction: (() -> Unit) -> Unit) {
+    var value by remember(a.key) { mutableFloatStateOf(a.level ?: 1f) }
+    RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Linterna", "Brillo ${(value * 100).toInt()}%", a.actions, onAction)
+    androidx.compose.material3.Slider(
+        value = value,
+        onValueChange = { v -> value = v; a.onLevel?.invoke(v) },
+        onValueChangeFinished = { onAction {} },
+        colors = androidx.compose.material3.SliderDefaults.colors(
+            thumbColor = Color.White, activeTrackColor = a.kind.tint(), inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+        ),
+    )
 }
 
 @Composable

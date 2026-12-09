@@ -85,6 +85,8 @@ sealed interface IslandActivity {
     data class SystemState(
         override val key: String, override val updatedAt: Long, override val sourcePackage: String?,
         val type: SystemType, val label: String,
+        /** Linterna: brillo de 0 a 1 y cómo cambiarlo (null si el móvil no deja regularlo). */
+        val level: Float? = null, val onLevel: ((Float) -> Unit)? = null,
         override val actions: List<IslandAction> = emptyList(), override val expiresAt: Long? = null,
     ) : IslandActivity { override val kind get() = Kind.SYSTEM }
 }

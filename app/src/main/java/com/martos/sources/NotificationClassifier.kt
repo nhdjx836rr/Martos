@@ -9,6 +9,7 @@ object NotificationClassifier {
     const val DESKCLOCK = "com.google.android.deskclock"
     const val MAPS = "com.google.android.apps.maps"
     const val SYSTEMUI = "com.android.systemui"
+    const val RECORDER = "com.google.android.apps.recorder"
     const val MESSAGE_MS = 3_500L
 
     fun classify(n: NotifInfo, blocked: Set<String>, now: Long): IslandActivity? {
@@ -32,17 +33,21 @@ object NotificationClassifier {
                     }
                 },
             )
-            n.pkg == DESKCLOCK && n.usesChronometer -> IslandActivity.Timer(
-                key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
-                label = n.title ?: if (n.chronometerCountDown) "Temporizador" else "Cronómetro",
-                baseElapsed = n.whenMs, countDown = n.chronometerCountDown, running = true, own = false,
-            )
+            n.pkg == DESKCLOCK && (n.usesChronometer || n.customChronoStart != null) -> {
+                val down = if (n.customChronoStart != null) n.customChronoCountDown else n.chronometerCountDown
+                IslandActivity.Timer(
+                    key = "clock_timer", updatedAt = now, sourcePackage = n.pkg,
+                    label = n.title ?: if (down) "Temporizador" else "Cronómetro",
+                    baseElapsed = n.customChronoStart ?: n.whenMs, countDown = down, running = true, own = false,
+                )
+            }
             cat == "navigation" || (n.pkg == MAPS && n.ongoing) -> IslandActivity.Navigation(
                 key = "nav", updatedAt = now, sourcePackage = n.pkg,
                 instruction = n.title ?: "Navegando", distance = n.text,
             )
-            n.pkg == SYSTEMUI && n.ongoing && n.usesChronometer -> IslandActivity.Recording(
-                key = "recording", updatedAt = now, sourcePackage = n.pkg, label = n.title ?: "Grabando", since = n.whenMs,
+            isRecording(n) -> IslandActivity.Recording(
+                key = "recording", updatedAt = now, sourcePackage = n.pkg, label = n.title ?: "Grabando",
+                since = n.customChronoStart ?: if (n.usesChronometer) n.whenMs else n.postedAt,
             )
             n.ongoing && (n.progressMax > 0 || n.progressIndeterminate) -> IslandActivity.Download(
                 key = "dl:${n.key}", updatedAt = now, sourcePackage = n.pkg, title = n.title ?: n.appName,
@@ -54,6 +59,15 @@ object NotificationClassifier {
             )
             else -> null
         }
+    }
+
+    /** Grabadora de Google o grabación de pantalla (con o sin cronómetro en el aviso). */
+    private fun isRecording(n: NotifInfo): Boolean {
+        if (!n.ongoing) return false
+        if (n.pkg == RECORDER) return true
+        if (n.pkg != SYSTEMUI) return false
+        val t = n.title.orEmpty().lowercase()
+        return n.usesChronometer || n.customChronoStart != null || "grab" in t || "record" in t
     }
 
     private fun callActions(n: NotifInfo): List<IslandAction> =

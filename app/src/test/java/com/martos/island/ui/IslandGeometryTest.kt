@@ -38,4 +38,10 @@ class IslandGeometryTest {
         assertEquals(0f, IslandGeometry.corner(-3.2f))
         assertEquals(15f, IslandGeometry.corner(15f))
     }
+
+    @Test fun compact_sides_leave_the_camera_free() {
+        // 148 de ancho − 2×9 de margen − 30 de cámara = 100 → 50 por lado.
+        assertEquals(50, IslandGeometry.compactSideDp(s))
+    }
+
 }

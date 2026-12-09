@@ -26,4 +26,7 @@ data class NotifInfo(
     val fromSweep: Boolean = false,
     /** Icono de la app (Bitmap en Android). */
     val appIcon: Any? = null,
+    /** Inicio real (hora del reloj, ms) del cronómetro que la app dibuja en su propia vista, si lo tiene. */
+    val customChronoStart: Long? = null,
+    val customChronoCountDown: Boolean = false,
 )

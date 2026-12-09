@@ -27,10 +27,31 @@ class SystemStateSource(private val context: Context) : IslandSourceHandle {
     private val torch = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
             if (enabled) torchOn += cameraId else torchOn -= cameraId
-            if (torchOn.isNotEmpty()) {
-                repo.upsert(IslandActivity.SystemState(KEY_TORCH, System.currentTimeMillis(), null, SystemType.FLASHLIGHT, "Linterna"))
-            } else repo.remove(KEY_TORCH)
+            if (torchOn.isNotEmpty()) publishTorch(cameraId) else repo.remove(KEY_TORCH)
         }
+
+        override fun onTorchStrengthLevelChanged(cameraId: String, newStrengthLevel: Int) {
+            if (cameraId in torchOn) publishTorch(cameraId, newStrengthLevel)
+        }
+    }
+
+    /** Linterna encendida: con barra de brillo si el móvil lo permite (Pixel 9 sí) y botón de apagar. */
+    private fun publishTorch(id: String, knownLevel: Int? = null) {
+        val max = runCatching {
+            camera.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL)
+        }.getOrNull() ?: 1
+        val level = knownLevel ?: runCatching { camera.getTorchStrengthLevel(id) }.getOrDefault(max)
+        val off = com.martos.island.model.IslandAction("Apagar", com.martos.island.model.ActionIcon.DISMISS) {
+            runCatching { camera.setTorchMode(id, false) }
+        }
+        repo.upsert(
+            IslandActivity.SystemState(
+                KEY_TORCH, System.currentTimeMillis(), null, SystemType.FLASHLIGHT, "Linterna",
+                level = if (max > 1) TorchLevels.toFraction(level, max) else null,
+                onLevel = if (max > 1) { f -> runCatching { camera.turnOnTorchWithStrengthLevel(id, TorchLevels.toLevel(f, max)) } } else null,
+                actions = listOf(off),
+            )
+        )
     }
 
     private val ringer = object : BroadcastReceiver() {

@@ -103,4 +103,29 @@ class NotificationClassifierTest {
     @Test fun classifier_ongoing_from_sweep_still_shown() {
         assertTrue(classify(n(pkg = "com.google.android.apps.maps", ongoing = true, fromSweep = true)) is IslandActivity.Navigation)
     }
+
+    @Test fun classifier_clock_stopwatch_from_its_own_view_counts_from_real_start() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true).copy(customChronoStart = 2_000)) as IslandActivity.Timer
+        assertEquals(2_000L, a.baseElapsed)
+        assertEquals(false, a.countDown)
+    }
+
+    @Test fun classifier_clock_countdown_from_its_own_view() {
+        val a = classify(n(pkg = NotificationClassifier.DESKCLOCK, ongoing = true).copy(customChronoStart = 70_000, customChronoCountDown = true)) as IslandActivity.Timer
+        assertEquals(true, a.countDown)
+    }
+
+    @Test fun classifier_recorder_app_is_recording_from_first_seen() {
+        val a = classify(n(pkg = NotificationClassifier.RECORDER, ongoing = true, title = "Grabando")) as IslandActivity.Recording
+        assertEquals(500L, a.since)
+    }
+
+    @Test fun classifier_screen_recorder_without_chronometer_still_recording() {
+        assertTrue(classify(n(pkg = "com.android.systemui", ongoing = true, title = "Grabando pantalla")) is IslandActivity.Recording)
+    }
+
+    @Test fun classifier_other_systemui_ongoing_is_not_recording() {
+        assertEquals(null, classify(n(pkg = "com.android.systemui", ongoing = true, title = "USB conectado")))
+    }
+
 }

@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,23 +47,26 @@ private val Tabular = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontW
 
 /** Isla compacta: icono o carátula a la izquierda, dato clave a la derecha. La cámara queda en medio. */
 @Composable
-fun CompactContent(a: IslandActivity, heightDp: Int, now: Long) {
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
+fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int) {
+    // Izquierda | hueco de la cámara | derecha: nada queda tapado por la cámara.
+    Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         val tint = a.kind.tint()
-        if (a is IslandActivity.Media) {
-            AlbumArt(a.art, (heightDp - 12).dp, corner = 5.dp)
-        } else if (a is IslandActivity.Notification) {
-            AppIcon(a.appIcon, (heightDp - 10).dp)
-        } else {
-            Icon(leadingIcon(a), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+        Box(Modifier.width(sideDp.dp).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+            when (a) {
+                is IslandActivity.Media -> AlbumArt(a.art, (heightDp - 12).dp, corner = 5.dp)
+                is IslandActivity.Notification -> AppIcon(a.appIcon, (heightDp - 10).dp)
+                else -> Icon(leadingIcon(a), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+            }
         }
-        when (a) {
-            is IslandActivity.Media -> Equalizer(playing = a.isPlaying, color = tint, barHeight = 15.dp)
-            else -> Text(compactText(a, now), style = Tabular.copy(color = tint), fontSize = 12.sp, maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.width(sideDp.dp).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+            when (a) {
+                is IslandActivity.Media -> Equalizer(playing = a.isPlaying, color = tint, barHeight = 15.dp)
+                else -> Text(
+                    compactText(a, now), style = Tabular.copy(color = tint), fontSize = 12.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false,
+                )
+            }
         }
     }
 }
@@ -82,7 +87,7 @@ fun compactText(a: IslandActivity, now: Long): String = when (a) {
     is IslandActivity.Download -> a.progress?.let { "${(it * 100).toInt()}%" } ?: "…"
     is IslandActivity.Recording -> IslandFormat.clock(now - a.since, tenths = false)
     is IslandActivity.Notification -> a.title
-    is IslandActivity.SystemState -> a.label
+    is IslandActivity.SystemState -> a.level?.let { "${(it * 100).toInt()}%" } ?: a.label
     is IslandActivity.Media -> a.title
 }
 
