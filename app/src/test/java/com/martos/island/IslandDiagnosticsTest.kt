@@ -31,8 +31,19 @@ class IslandDiagnosticsTest {
         assertEquals("Isla: oculta (desactivada en la app)", d.lines()[2])
     }
 
-    @Test fun last_clock_notification_is_listed_for_debugging() {
-        val d = IslandDiagnostics(connected = true, windowAdded = true, visible = true, clockNotif = "fija sí · crono no · stopwatch")
-        assertEquals("Reloj: fija sí · crono no · stopwatch", d.lines().last())
+    @Test fun recent_ongoing_notifications_are_listed_for_debugging() {
+        val d = IslandDiagnostics(connected = true, windowAdded = true, visible = true, ongoing = listOf("Reloj: fija sí · crono no → nada"))
+        assertEquals(listOf("Avisos fijos:", "· Reloj: fija sí · crono no → nada"), d.lines().takeLast(2))
+    }
+
+    @Test fun ongoing_list_keeps_the_last_four_newest_first() {
+        var d = IslandDiagnostics()
+        (1..6).forEach { d = d.withOngoing("aviso $it") }
+        assertEquals(listOf("aviso 6", "aviso 5", "aviso 4", "aviso 3"), d.ongoing)
+    }
+
+    @Test fun same_app_replaces_its_previous_entry() {
+        val d = IslandDiagnostics().withOngoing("Reloj: a").withOngoing("Grabadora: b").withOngoing("Reloj: c")
+        assertEquals(listOf("Reloj: c", "Grabadora: b"), d.ongoing)
     }
 }

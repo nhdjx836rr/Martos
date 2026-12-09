@@ -13,8 +13,8 @@ data class IslandDiagnostics(
     val visible: Boolean = false,
     val hiddenReason: String? = null,
     val activity: String? = null,
-    /** Cómo es la última notificación de la app Reloj (para que el cronómetro del sistema salga en la isla). */
-    val clockNotif: String? = null,
+    /** Últimos avisos fijos (cronómetro, grabadora…): cómo son y qué ha decidido la isla. Uno por app. */
+    val ongoing: List<String> = emptyList(),
     /** Todo lo que la isla tiene ahora mismo, se vea o no. */
     val live: List<String> = emptyList(),
 ) {
@@ -29,7 +29,16 @@ data class IslandDiagnostics(
         add("Isla: " + if (visible) "visible" else "oculta" + (hiddenReason?.let { " ($it)" } ?: ""))
         add("Mostrando: " + (activity ?: "nada (reposo)"))
         if (live.isNotEmpty()) add("Activo: " + live.joinToString(", "))
-        clockNotif?.let { add("Reloj: $it") }
+        if (ongoing.isNotEmpty()) {
+            add("Avisos fijos:")
+            ongoing.forEach { add("· $it") }
+        }
+    }
+
+    /** Añade un aviso fijo al principio; si la app ya estaba, sustituye su entrada. Guarda 4. */
+    fun withOngoing(entry: String): IslandDiagnostics {
+        val app = entry.substringBefore(':')
+        return copy(ongoing = (listOf(entry) + ongoing.filter { it.substringBefore(':') != app }).take(4))
     }
 
     companion object {

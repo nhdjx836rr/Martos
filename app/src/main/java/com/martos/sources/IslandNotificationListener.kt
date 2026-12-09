@@ -61,17 +61,19 @@ class IslandNotificationListener : NotificationListenerService() {
     private fun handle(sbn: StatusBarNotification, fromSweep: Boolean) {
         if (sbn.packageName == packageName) return
         val n = sbn.notification ?: return
-        if (sbn.packageName == NotificationClassifier.DESKCLOCK) {
-            val yn = { b: Boolean -> if (b) "sí" else "no" }
-            val desc = "fija ${yn(sbn.isOngoing)} · crono ${yn(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))}" +
-                " · vista propia ${yn(n.contentView != null || n.bigContentView != null)}" +
-                " · resumen ${yn(n.flags and Notification.FLAG_GROUP_SUMMARY != 0)} · ${n.category ?: "sin categoría"}"
-            com.martos.island.IslandDiagnostics.update { it.copy(clockNotif = desc) }
-        }
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        // Los resúmenes de grupo duplican mensajes; pero un aviso fijo (cronómetro, grabadora) puede ser el único.
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && !sbn.isOngoing) return
         val known = !seen.add(sbn.key)
         val info = sbn.toInfo(n, fromSweep = fromSweep, silentUpdate = known && (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0))
         val activity = NotificationClassifier.classify(info, blocked, System.currentTimeMillis())
+        if (sbn.isOngoing || sbn.packageName in CUSTOM_VIEW_APPS) {
+            val yn = { b: Boolean -> if (b) "sí" else "no" }
+            val entry = "${info.appName}: fija ${yn(info.ongoing)} · crono ${yn(info.usesChronometer)}" +
+                " · vista propia ${yn(n.contentView != null || n.bigContentView != null)}" +
+                " · tiempo leído ${yn(info.customChronoStart != null)} · ${n.category ?: "sin categoría"}" +
+                " → ${activity?.kind?.name ?: "nada"}"
+            com.martos.island.IslandDiagnostics.update { it.withOngoing(entry) }
+        }
         if (activity == null) {
             index.remove(sbn.key)?.let { removeUnlessMessage(it) }
             return
