@@ -30,4 +30,9 @@ class IslandDiagnosticsTest {
         val d = IslandDiagnostics(connected = true, windowAdded = true, visible = false, hiddenReason = "desactivada en la app")
         assertEquals("Isla: oculta (desactivada en la app)", d.lines()[2])
     }
+
+    @Test fun last_clock_notification_is_listed_for_debugging() {
+        val d = IslandDiagnostics(connected = true, windowAdded = true, visible = true, clockNotif = "fija sí · crono no · stopwatch")
+        assertEquals("Reloj: fija sí · crono no · stopwatch", d.lines().last())
+    }
 }

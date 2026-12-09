@@ -117,8 +117,9 @@ fun IslandHost(
 
     val spec = animationSpecFor<androidx.compose.ui.unit.Dp>(settings.animStyle, settings.animSpeed)
     // Nunca más pequeña que la isla en reposo: así la cámara siempre queda tapada.
-    val w = animateIslandDp(targetW.dp, settings, floor = settings.widthDp.dp)
-    val hh = animateIslandDp(targetH.dp, settings, floor = h.dp)
+    val (floorW, floorH) = IslandGeometry.floor(settings)
+    val w = animateIslandDp(targetW.dp, settings, floor = floorW.dp)
+    val hh = animateIslandDp(targetH.dp, settings, floor = floorH.dp)
     val r by animateDpAsState(targetR.dp, spec, label = "r")
     val hideAlpha by animateFloatAsState(if (hidden) 0f else 1f, tween(250), label = "hide")
 
@@ -269,7 +270,8 @@ fun IslandHost(
 private fun animateIslandDp(target: androidx.compose.ui.unit.Dp, settings: IslandSettings, floor: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
     val anim = remember { Animatable(target, androidx.compose.ui.unit.Dp.VectorConverter) }
     LaunchedEffect(target, settings.animStyle, settings.animSpeed) {
-        anim.animateTo(target, dimSpecFor(settings.animStyle, settings.animSpeed, shrinking = target < anim.value))
+        // Rebota al abrirse y al cerrarse; el suelo evita que al rebotar se vea la cámara.
+        anim.animateTo(target, animationSpecFor(settings.animStyle, settings.animSpeed))
     }
     return maxOf(anim.value, floor)
 }

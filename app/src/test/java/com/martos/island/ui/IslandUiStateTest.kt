@@ -62,4 +62,16 @@ class IslandUiStateTest {
         ui.onState(IslandState(media.copy(positionMs = 500), null))
         assertEquals(Mode.EXPANDED, ui.mode.value)
     }
+
+    @Test fun tap_outside_collapses_an_open_island() {
+        ui.onState(IslandState(media, null)); ui.onTap()
+        ui.onOutsideTap()
+        assertEquals(Mode.COMPACT, ui.mode.value)
+    }
+
+    @Test fun tap_outside_leaves_a_compact_island_alone() {
+        ui.onState(IslandState(media, null))
+        ui.onOutsideTap()
+        assertEquals(Mode.COMPACT, ui.mode.value)
+    }
 }

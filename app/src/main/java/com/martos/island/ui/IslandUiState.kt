@@ -44,6 +44,11 @@ class IslandUiState(private val now: () -> Long) {
         }
     }
 
+    /** Tocar fuera de la isla la cierra si estaba abierta. */
+    fun onOutsideTap() {
+        if (_mode.value == Mode.EXPANDED) _mode.value = Mode.COMPACT
+    }
+
     fun tick(collapseAfterMs: Long) {
         if (_mode.value == Mode.EXPANDED && now() - lastInteraction > collapseAfterMs) _mode.value = Mode.COMPACT
     }

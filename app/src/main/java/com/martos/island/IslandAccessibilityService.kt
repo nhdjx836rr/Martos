@@ -50,7 +50,8 @@ class IslandAccessibilityService : AccessibilityService() {
     private val params = overlayParams("Martos isla", WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
 
     /** Ventana invisible del tamaño de la isla que recoge los toques y se los pasa a la de dibujo. */
-    private val touchParams = overlayParams("Martos toques", 0)
+    private val touchParams = overlayParams("Martos toques", WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
+    private val ui = com.martos.island.ui.IslandUiState(System::currentTimeMillis)
 
     private fun overlayParams(name: String, extraFlags: Int) = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -94,7 +95,7 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
             setContent {
-                IslandHost(state = state, settings = settings, fillWindow = true, onTouchFrame = { w, h ->
+                IslandHost(state = state, settings = settings, ui = ui, fillWindow = true, onTouchFrame = { w, h ->
                     val d = resources.displayMetrics.density
                     touchParams.width = (w.value * d).toInt()
                     touchParams.height = (h.value * d).toInt()
@@ -104,6 +105,8 @@ class IslandAccessibilityService : AccessibilityService() {
         }
         val t = View(this).apply {
             setOnTouchListener { tv, e ->
+                // Un toque fuera de la isla: se cierra si estaba abierta. El toque sigue a la app de debajo.
+                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { ui.onOutsideTap(); return@setOnTouchListener false }
                 val c = android.view.MotionEvent.obtain(e)
                 c.offsetLocation(TouchForward.offsetX(v.width, tv.width), 0f)
                 v.dispatchTouchEvent(c)

@@ -13,6 +13,8 @@ data class IslandDiagnostics(
     val visible: Boolean = false,
     val hiddenReason: String? = null,
     val activity: String? = null,
+    /** Cómo es la última notificación de la app Reloj (para que el cronómetro del sistema salga en la isla). */
+    val clockNotif: String? = null,
 ) {
     fun lines(): List<String> = buildList {
         add("Servicio de la isla: " + if (connected) "conectado" else "no conectado")
@@ -24,6 +26,7 @@ data class IslandDiagnostics(
         })
         add("Isla: " + if (visible) "visible" else "oculta" + (hiddenReason?.let { " ($it)" } ?: ""))
         add("Mostrando: " + (activity ?: "nada (reposo)"))
+        clockNotif?.let { add("Reloj: $it") }
     }
 
     companion object {

@@ -20,4 +20,8 @@ class IslandGeometryTest {
     @Test fun idle_is_the_resting_pill() {
         assertEquals(s.widthDp to s.heightDp, IslandGeometry.size(Mode.IDLE, null, s, screenWidthDp = 412))
     }
+
+    @Test fun bounce_floor_is_a_circle_as_tall_as_the_island_so_the_camera_stays_covered() {
+        assertEquals(s.heightDp to s.heightDp, IslandGeometry.floor(s))
+    }
 }

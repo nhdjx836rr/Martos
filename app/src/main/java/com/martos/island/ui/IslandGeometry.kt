@@ -10,4 +10,7 @@ object IslandGeometry {
         mode == Mode.COMPACT -> s.compactWidthDp() to s.heightDp
         else -> s.widthDp to s.heightDp
     }
+
+    /** Lo más pequeña que puede quedar durante el rebote: un círculo de su altura, que tapa la cámara. */
+    fun floor(s: IslandSettings): Pair<Int, Int> = s.heightDp to s.heightDp
 }
