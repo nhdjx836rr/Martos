@@ -168,7 +168,7 @@ private fun Pill(level: Float, st: VolumeHudState, s: IslandSettings, fg: Color,
     val w = (s.volumeThicknessDp * 4).dp.coerceAtLeast(30.dp)
     Box(Modifier.width(w).height(s.volumeLengthDp.dp).clip(RoundedCornerShape(w / 2)).background(bg)) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(fg))
-        if (s.showPercent) Text("${st.percent}", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (s.showPercent) Text("${st.percent}", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), color = if (level > 0.88f) bg else ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         if (s.volumeShowIcon) Glyph(st, if (level > 0.12f) bg else ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(18.dp))
     }
 }
