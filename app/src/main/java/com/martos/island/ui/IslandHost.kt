@@ -213,7 +213,8 @@ fun IslandHost(
     val touchW = frameW + side + pad * 2
     val touchH = frameH + pad * 2
     LaunchedEffect(touchW, touchH) { onTouchFrame(touchW, touchH) }
-    val visibleW = if (hidden || hideAlpha < 0.05f) 0f else w.value
+    // Cuenta también la burbuja (y su hueco simétrico): la barra tampoco debe quedar debajo de ella.
+    val visibleW = if (hidden || hideAlpha < 0.05f) 0f else w.value + side.value
     androidx.compose.runtime.SideEffect { onIslandWidth(visibleW) }
     Box(
         (if (fillWindow) Modifier.fillMaxSize().padding(top = pad) else Modifier.size(touchW, touchH).padding(pad)),
