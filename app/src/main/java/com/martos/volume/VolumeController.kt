@@ -95,8 +95,7 @@ class VolumeController(
 
     /** true si la tecla es nuestra (y no la verá el sistema). Mantener pulsado sigue subiendo o bajando. */
     fun onKey(event: KeyEvent): Boolean {
-        val inCall = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
-        val mine = VolumeLogic.consumes(event.keyCode, settings.volumeEnabled, inCall)
+        val mine = VolumeLogic.consumes(event.keyCode, settings.volumeEnabled)
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && VolumeLogic.direction(event.keyCode, true) != null) {
             com.martos.island.IslandDiagnostics.update { it.withVolumeKey(mine) }
         }
@@ -119,16 +118,21 @@ class VolumeController(
 
     /** Un paso de volumen. false si ya no se puede mover (tope o error). */
     private fun step(dir: Int): Boolean {
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val cur = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val stream = mainStream()
+        val max = audio.getStreamMaxVolume(stream)
+        val cur = audio.getStreamVolume(stream)
         val next = VolumeLogic.nextIndex(cur, max, dir, settings.volumePresses)
-        val ok = runCatching { if (next != cur) audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0) }.isSuccess
+        val ok = runCatching { if (next != cur) audio.setStreamVolume(stream, next, 0) }.isSuccess
         show()
         return ok && next != cur
     }
 
+    /** Volumen que manda la barra: el de llamada si hablas o grabas voz, si no el de música. */
+    private fun mainStream(): Int = VolumeLogic.mainStream(audio.mode)
+
     private fun refresh() {
-        state.percent = VolumeLogic.percent(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+        val main = mainStream()
+        state.percent = VolumeLogic.percent(audio.getStreamVolume(main), audio.getStreamMaxVolume(main))
         state.ringer = when (audio.ringerMode) {
             AudioManager.RINGER_MODE_SILENT -> Ringer.SILENT
             AudioManager.RINGER_MODE_VIBRATE -> Ringer.VIBRATE
@@ -209,8 +213,8 @@ class VolumeController(
     }
 
     private fun setPercent(p: Int) {
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (p * max + 50) / 100, 0) }
+        val stream = mainStream()
+        runCatching { audio.setStreamVolume(stream, VolumeLogic.index(p, audio.getStreamMinVolume(stream), audio.getStreamMaxVolume(stream)), 0) }
         refresh()
     }
 

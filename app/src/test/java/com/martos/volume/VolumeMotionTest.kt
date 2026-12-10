@@ -5,8 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VolumeMotionTest {
-    @Test fun hides_as_fast_as_it_shows() {
-        assertEquals(VolumeMotion.SHOW_STIFFNESS, VolumeMotion.HIDE_STIFFNESS, 0f)
+    @Test fun hides_at_the_same_pace_it_shows() {
+        // Entrar con el muelle tarda unos 400 ms: salir, lo mismo (no de golpe).
+        assertTrue(VolumeMotion.HIDE_MS in 380..480)
     }
 
     @Test fun fades_only_at_the_end_of_the_way_out() {

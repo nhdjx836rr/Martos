@@ -72,11 +72,17 @@ object VolumeLogic {
     }
 
     /**
-     * true: la tecla es de Martos y Android no la ve (ni su barra). Se cumple también con el volumen
-     * ya a tope o a cero: si la soltáramos, Android sacaría su barra por detrás.
+     * true: la tecla es de Martos y Android no la ve (ni su barra). Siempre, también en llamadas o grabando
+     * (entonces la barra mueve el volumen de llamada) y con el volumen ya a tope o a cero:
+     * si la soltáramos, Android sacaría su barra por detrás.
      */
-    fun consumes(keyCode: Int, enabled: Boolean, inCall: Boolean): Boolean =
-        !inCall && direction(keyCode, enabled) != null
+    fun consumes(keyCode: Int, enabled: Boolean): Boolean = direction(keyCode, enabled) != null
+
+    /**
+     * Qué volumen mueven las teclas: en llamada o en modo comunicación (WhatsApp, grabadoras de voz…)
+     * el de llamada (0); si no, el de música (3). Números de AudioManager copiados para los tests.
+     */
+    fun mainStream(mode: Int): Int = if (mode == 2 || mode == 3) 0 else 3
 
     /** Tamaño de la ventana para lo que se ve (barra y menú) más un margen; null si aún no hay medida. */
     fun fit(contentW: Int, contentH: Int, margin: Int): Pair<Int, Int>? =

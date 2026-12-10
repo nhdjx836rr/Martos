@@ -66,10 +66,9 @@ class VolumeLogicTest {
     }
 
     @Test fun our_volume_keys_are_always_kept_from_android_even_at_the_top_or_bottom() {
-        assertEquals(true, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_UP, enabled = true, inCall = false))
-        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_UP, enabled = true, inCall = true))
-        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_DOWN, enabled = false, inCall = false))
-        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_HOME, enabled = true, inCall = false))
+        assertEquals(true, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_UP, enabled = true))
+        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_VOLUME_DOWN, enabled = false))
+        assertEquals(false, VolumeLogic.consumes(KeyEvent.KEYCODE_HOME, enabled = true))
     }
 
     @Test fun window_hugs_the_bar_and_menu_so_the_rest_of_the_screen_stays_touchable() {
@@ -150,5 +149,13 @@ class VolumeLogicTest {
         assertEquals(null, VolumeLogic.filterToRestore(before = 1, after = 2, granted = false))
         // Si ya tenías el No molestar puesto, se respeta.
         assertEquals(null, VolumeLogic.filterToRestore(before = 2, after = 2, granted = true))
+    }
+
+    @Test fun calls_and_voice_apps_move_the_call_volume_with_our_bar() {
+        // Modos de AudioManager: 0 normal, 2 llamada, 3 comunicación (WhatsApp, grabadoras de voz…).
+        assertEquals(3, VolumeLogic.mainStream(mode = 0))
+        assertEquals(0, VolumeLogic.mainStream(mode = 2))
+        assertEquals(0, VolumeLogic.mainStream(mode = 3))
+        assertEquals(3, VolumeLogic.mainStream(mode = 1))
     }
 }

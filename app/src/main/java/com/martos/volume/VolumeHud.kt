@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
@@ -175,7 +176,7 @@ fun VolumeHud(
     ) {
         val move = spring<IntOffset>(VolumeMotion.SHOW_DAMPING, VolumeMotion.SHOW_STIFFNESS)
         // Sale igual de rápido que entra: mismo muelle (sin rebote) y se desvanece solo al final.
-        val back = spring<IntOffset>(VolumeMotion.HIDE_DAMPING, VolumeMotion.HIDE_STIFFNESS)
+        val back = tween<IntOffset>(VolumeMotion.HIDE_MS, easing = FastOutSlowInEasing)
         val fadeAway = fadeOut(tween(VolumeMotion.HIDE_FADE_MS, delayMillis = VolumeMotion.HIDE_FADE_DELAY_MS))
         val (enter, exit) = when (place) {
             VolumeWindow.Place.SIDE -> {
@@ -187,7 +188,7 @@ fun VolumeHud(
             VolumeWindow.Place.TOP -> {
                 val origin = TransformOrigin(0.5f, 0f)
                 (scaleIn(spring(0.7f, 420f), 0.4f, origin) + fadeIn(tween(140))) to
-                    (scaleOut(spring(VolumeMotion.HIDE_DAMPING, 420f), 0.4f, origin) + fadeAway)
+                    (scaleOut(tween(VolumeMotion.HIDE_MS, easing = FastOutSlowInEasing), 0.4f, origin) + fadeAway)
             }
         }
         // Empieza siempre escondida: así hasta la primera vez entra con su animación.
@@ -218,8 +219,8 @@ fun VolumeHud(
                 // al abrirlo o cerrarlo, y la barra no da tirones.
                 val open = state.menuOpen
                 // Se estira desde la barra: crece desde el borde que la toca, con un pelín de rebote.
-                val grow by animateFloatAsState(if (open) 1f else 0f, if (open) spring(0.72f, 420f) else spring(1f, 420f), label = "panel")
-                val fade by animateFloatAsState(if (open) 1f else 0f, tween(if (open) 120 else 140, delayMillis = if (open) 0 else 120), label = "panelFade")
+                val grow by animateFloatAsState(if (open) 1f else 0f, if (open) spring(0.72f, 420f) else tween(VolumeMotion.HIDE_MS, easing = FastOutSlowInEasing), label = "panel")
+                val fade by animateFloatAsState(if (open) 1f else 0f, tween(if (open) 120 else VolumeMotion.HIDE_FADE_MS, delayMillis = if (open) 0 else VolumeMotion.HIDE_FADE_DELAY_MS), label = "panelFade")
                 val (ox, oy) = VolumeLogic.panelOrigin(place, s.volumeLeft)
                 Box(
                     Modifier
