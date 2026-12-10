@@ -49,6 +49,7 @@ object NotificationClassifier {
             !n.ongoing && n.title != null && n.importance >= 3 && !n.silentUpdate && !n.fromSweep -> IslandActivity.Notification(
                 key = "notif", updatedAt = now, expiresAt = now + MESSAGE_MS, sourcePackage = n.pkg,
                 appName = n.appName, title = n.title, text = n.text ?: "", onOpen = n.onOpen, appIcon = n.appIcon,
+                actions = NotifActions.build(n.rawActions, n.onDismiss ?: {}),
             )
             else -> null
         }

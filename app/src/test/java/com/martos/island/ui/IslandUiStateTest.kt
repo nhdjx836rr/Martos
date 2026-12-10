@@ -80,4 +80,41 @@ class IslandUiStateTest {
         ui.onOutsideTap()
         assertEquals(Mode.COMPACT, ui.mode.value)
     }
+
+    private val msg = IslandActivity.Notification("notif", 0, "com.whatsapp", "WhatsApp", "Ana", "¿Vienes?", null)
+    private val reply = com.martos.island.model.IslandAction("Responder", com.martos.island.model.ActionIcon.OPEN, {}, reply = {})
+
+    @Test fun replying_keeps_the_island_open_past_the_timeout() {
+        ui.onState(IslandState(msg, null))
+        ui.startReply(msg, reply)
+        assertEquals(Mode.EXPANDED, ui.mode.value)
+        t += 60_000
+        ui.tick(4_000)
+        assertEquals(Mode.EXPANDED, ui.mode.value)
+        assertEquals(msg, ui.replying.value?.target)
+    }
+
+    @Test fun replying_survives_the_message_expiring() {
+        ui.onState(IslandState(msg, null))
+        ui.startReply(msg, reply)
+        ui.onState(IslandState(null, null))
+        assertEquals(Mode.EXPANDED, ui.mode.value)
+    }
+
+    @Test fun tapping_outside_cancels_the_reply_and_closes() {
+        ui.onState(IslandState(msg, null))
+        ui.startReply(msg, reply)
+        ui.onOutsideTap()
+        assertEquals(null, ui.replying.value)
+        assertEquals(Mode.COMPACT, ui.mode.value)
+    }
+
+    @Test fun ending_the_reply_with_nothing_left_goes_idle() {
+        ui.onState(IslandState(msg, null))
+        ui.startReply(msg, reply)
+        ui.onState(IslandState(null, null))
+        ui.endReply()
+        assertEquals(null, ui.replying.value)
+        assertEquals(Mode.IDLE, ui.mode.value)
+    }
 }

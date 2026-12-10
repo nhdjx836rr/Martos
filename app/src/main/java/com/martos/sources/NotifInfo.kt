@@ -33,4 +33,8 @@ data class NotifInfo(
     val visibleElapsedMs: Long? = null,
     /** Canal del aviso (el Reloj usa uno para cronómetro y otro para temporizadores). */
     val channelId: String? = null,
+    /** Botones del aviso para la isla (con respuesta si piden texto). */
+    val rawActions: List<RawAction> = emptyList(),
+    /** Borra el aviso del panel. */
+    val onDismiss: (() -> Unit)? = null,
 )

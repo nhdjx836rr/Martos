@@ -15,9 +15,31 @@ class IslandUiState(private val now: () -> Long) {
     private var primaryKey: String? = null
     private var lastInteraction = 0L
 
+    /** Respuesta en curso: el aviso y el botón de responder. Mientras dura, la isla no se cierra sola. */
+    data class Reply(val target: com.martos.island.model.IslandActivity.Notification, val action: com.martos.island.model.IslandAction)
+    private val _replying = MutableStateFlow<Reply?>(null)
+    val replying: StateFlow<Reply?> = _replying.asStateFlow()
+    private var nothingLeft = false
+
+    fun startReply(target: com.martos.island.model.IslandActivity.Notification, action: com.martos.island.model.IslandAction) {
+        _replying.value = Reply(target, action)
+        lastInteraction = now()
+        _mode.value = Mode.EXPANDED
+    }
+
+    /** Enviada o cancelada: se recoge (o se esconde, si el mensaje ya no está). */
+    fun endReply() {
+        if (_replying.value == null) return
+        _replying.value = null
+        lastInteraction = now()
+        _mode.value = if (nothingLeft) Mode.IDLE else Mode.COMPACT
+    }
+
     /** [fromSwap]: el cambio lo pidió el usuario tocando la burbuja, así que no se expande sola. */
     fun onState(state: IslandState, fromSwap: Boolean = false) {
         val p = state.primary
+        nothingLeft = p == null
+        if (_replying.value != null) return
         if (p == null) {
             primaryKey = null
             _mode.value = Mode.IDLE
@@ -46,6 +68,7 @@ class IslandUiState(private val now: () -> Long) {
 
     /** Tocar fuera de la isla la cierra si estaba abierta. */
     fun onOutsideTap() {
+        if (_replying.value != null) { endReply(); return }
         if (_mode.value == Mode.EXPANDED) _mode.value = Mode.COMPACT
     }
 
@@ -55,7 +78,7 @@ class IslandUiState(private val now: () -> Long) {
     }
 
     fun tick(collapseAfterMs: Long) {
-        if (_mode.value == Mode.EXPANDED && now() - lastInteraction > collapseAfterMs) _mode.value = Mode.COMPACT
+        if (_replying.value == null && _mode.value == Mode.EXPANDED && now() - lastInteraction > collapseAfterMs) _mode.value = Mode.COMPACT
     }
 
     fun onInteraction() { lastInteraction = now() }

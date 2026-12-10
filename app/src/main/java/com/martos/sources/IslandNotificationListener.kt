@@ -23,10 +23,12 @@ class IslandNotificationListener : NotificationListenerService() {
     /** Cuándo vimos cada aviso por primera vez (la grabadora cuenta desde ahí). */
     private val firstSeen = HashMap<String, Long>()
     @Volatile private var blocked: Set<String> = emptySet()
+    @Volatile private var hideHeadsUp = true
+    private val snooze = SnoozeTracker()
     private var media: MediaSource? = null
 
     override fun onListenerConnected() {
-        scope.launch { SettingsStore(this@IslandNotificationListener).settings.collect { blocked = it.blockedPackages } }
+        scope.launch { SettingsStore(this@IslandNotificationListener).settings.collect { blocked = it.blockedPackages; hideHeadsUp = it.hideHeadsUp } }
         media = MediaSource(this).also { it.start() }
         runCatching { activeNotifications }.getOrNull()?.forEach { handle(it, fromSweep = true) }
     }
@@ -48,8 +50,10 @@ class IslandNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, fromSweep = false)
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) {
         com.martos.statusbar.StatusBarRepository.removeIcon(sbn.key)
+        // Lo pospuso Martos para que no salga la ventanita: no lo ha borrado nadie, la isla sigue igual.
+        if (snooze.isOurRemoval(sbn.key, reason)) return
         seen.remove(sbn.key)
         firstSeen.remove(sbn.key)
         index.remove(sbn.key)?.let { removeUnlessMessage(it) }
@@ -69,6 +73,12 @@ class IslandNotificationListener : NotificationListenerService() {
         }
         // Los resúmenes de grupo duplican mensajes; pero un aviso fijo (cronómetro, grabadora) puede ser el único.
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && !NotifSignals.isOngoing(n.flags, sbn.isOngoing)) return
+        // Vuelve de estar pospuesto por Martos: ya se anunció en la isla, o lo borraron mientras tanto.
+        when (snooze.onRepost(sbn.key)) {
+            SnoozeTracker.Repost.CANCEL -> { runCatching { cancelNotification(sbn.key) }; return }
+            SnoozeTracker.Repost.SILENT_RETURN -> return
+            SnoozeTracker.Repost.NEW -> Unit
+        }
         val known = !seen.add(sbn.key)
         val info = sbn.toInfo(n, fromSweep = fromSweep, silentUpdate = known && (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0))
         val activity = NotificationClassifier.classify(info, blocked, System.currentTimeMillis())
@@ -93,6 +103,33 @@ class IslandNotificationListener : NotificationListenerService() {
         }
         index.put(sbn.key, activity.key)?.let { removeUnlessMessage(it) }
         repo.upsert(activity)
+        // Sale en la isla: se pospone un instante para que Android no saque su ventanita encima.
+        if (snooze.shouldSnooze(sbn.key, isMessage = activity.kind == Kind.NOTIFICATION, enabled = hideHeadsUp)) {
+            runCatching { snoozeNotification(sbn.key, SnoozeTracker.SNOOZE_MS) }.onSuccess { snooze.onSnoozed(sbn.key) }
+        }
+    }
+
+    /** Un botón del aviso; si pide texto (RemoteInput), la isla lo rellena con lo que escribas. */
+    private fun rawAction(a: Notification.Action): RawAction? {
+        val label = a.title?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val pi = a.actionIntent ?: return null
+        val inputs = a.remoteInputs.orEmpty().filter { it.allowFreeFormInput }
+        val reply: ((String) -> Unit)? = if (inputs.isEmpty()) null else { text ->
+            runCatching {
+                val intent = android.content.Intent()
+                val results = android.os.Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, text) } }
+                android.app.RemoteInput.addResultsToIntent(inputs.toTypedArray(), intent, results)
+                pi.send(this, 0, intent)
+            }
+        }
+        return RawAction(label, run = { send(pi) }, reply = reply)
+    }
+
+    /** "Borrar" en la isla: lo quita del panel (o en cuanto vuelva, si estaba pospuesto) y de la isla. */
+    private fun dismiss(key: String) {
+        if (snooze.isSnoozed(key)) snooze.requestCancel(key) else runCatching { cancelNotification(key) }
+        index.remove(key)
+        repo.remove("notif")
     }
 
     private fun importanceOf(key: String): Int = runCatching {
@@ -229,6 +266,8 @@ class IslandNotificationListener : NotificationListenerService() {
                 label to { a.actionIntent?.let { send(it) }; Unit }
             },
             onOpen = n.contentIntent?.let { pi -> { send(pi) } },
+            rawActions = n.actions.orEmpty().mapNotNull { a -> rawAction(a) },
+            onDismiss = { dismiss(key) },
             postedAt = firstSeen.getOrPut(key) { postTime },
             importance = importanceOf(key),
             silentUpdate = silentUpdate,

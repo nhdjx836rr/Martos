@@ -91,6 +91,8 @@ class IslandAccessibilityService : AccessibilityService() {
         sources += IslandSources.startAll(this)
         s.launch { repo.state.collect { state = it; applyVisibility() } }
         s.launch { com.martos.statusbar.StatusBarRepository.state.collect { barState = it } }
+        // Para escribir la respuesta, la ventana de la isla tiene que poder recibir el teclado.
+        s.launch { ui.replying.collect { r -> setFocusable(r != null) } }
         s.launch { repo.liveKinds.collect { k -> IslandDiagnostics.update { it.copy(live = k.map { kind -> kind.labelEs() }) } } }
         s.launch {
             SettingsStore(this@IslandAccessibilityService).settings.collect {
@@ -121,7 +123,8 @@ class IslandAccessibilityService : AccessibilityService() {
         val t = View(this).apply {
             setOnTouchListener { tv, e ->
                 // Un toque fuera de la isla: se cierra si estaba abierta. El toque sigue a la app de debajo.
-                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { ui.onOutsideTap(); return@setOnTouchListener false }
+                // Mientras se responde no: los toques en el teclado también llegan como "fuera".
+                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { if (ui.replying.value == null) ui.onOutsideTap(); return@setOnTouchListener false }
                 val c = android.view.MotionEvent.obtain(e)
                 c.offsetLocation(TouchForward.offsetX(v.width, tv.width), 0f)
                 v.dispatchTouchEvent(c)
@@ -149,6 +152,13 @@ class IslandAccessibilityService : AccessibilityService() {
             setContent { com.martos.statusbar.StatusBarHost(barState, settings, islandCenterDp, islandWidthDp) }
         }
         runCatching { wm?.addView(b, barParams) }.onSuccess { barView = b }
+    }
+
+    private fun setFocusable(on: Boolean) {
+        val old = params.flags
+        params.flags = if (on) old and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() else old or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        if (old != params.flags) view?.let { v -> runCatching { wm?.updateViewLayout(v, params) } }
     }
 
     private fun updatePosition(apply: Boolean = true) {

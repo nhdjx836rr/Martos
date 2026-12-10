@@ -102,6 +102,7 @@ fun IslandHost(
         ui.onState(shown, fromSwap = System.currentTimeMillis() - lastSwapAt < 800)
     }
     val mode by ui.mode.collectAsState()
+    val reply by ui.replying.collectAsState()
     val collapseAfter by rememberUpdatedState(settings.collapseAfterMs)
     LaunchedEffect(Unit) { while (true) { delay(250); ui.tick(collapseAfter) } }
 
@@ -116,9 +117,11 @@ fun IslandHost(
 
     // Geometría (dp)
     val screenW = widthDp ?: LocalConfiguration.current.screenWidthDp
-    val primary = shown.primary
+    // Mientras se responde, la isla sigue con ese mensaje aunque ya haya caducado.
+    val primary = reply?.target ?: shown.primary
     val h = settings.heightDp
-    val (targetW, targetH) = IslandGeometry.size(mode, primary, settings, screenW)
+    val (targetW, targetH) = if (reply != null && mode == Mode.EXPANDED) (screenW - 30) to REPLY_HEIGHT_DP
+    else IslandGeometry.size(mode, primary, settings, screenW)
     val targetR = if (mode == Mode.EXPANDED) maxOf(14, 38 * settings.cornerPercent / 50) else h * settings.cornerPercent / 100
 
     val spec = animationSpecFor<androidx.compose.ui.unit.Dp>(settings.animStyle, settings.animSpeed)
@@ -256,10 +259,10 @@ fun IslandHost(
                     // Cada contenido se dibuja ya a su tamaño final, pegado arriba y centrado:
                     // la isla crece o encoge a su alrededor y el contenido no se mueve ni se recoloca.
                     AnimatedContent(
-                        targetState = mode to primary,
+                        targetState = Triple(mode, primary, reply),
                         modifier = Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true),
                         contentAlignment = Alignment.TopCenter,
-                        contentKey = { (m, a) -> m to a.key },
+                        contentKey = { (m, a, r) -> Triple(m, a.key, r != null) },
                         transitionSpec = {
                             // En el cambio de la burbuja el contenido ya se ha desvanecido entero: un segundo fundido
                             // aquí volvía a enseñar medio segundo la portada de la música a mitad de camino.
@@ -268,11 +271,21 @@ fun IslandHost(
                                 .using(null)
                         },
                         label = "content",
-                    ) { (m, a) ->
-                        val (cw, ch) = IslandGeometry.size(m, a, settings, screenW)
+                    ) { (m, a, r) ->
+                        val (cw, ch) = if (r != null && m == Mode.EXPANDED) (screenW - 30) to REPLY_HEIGHT_DP else IslandGeometry.size(m, a, settings, screenW)
                         Box(Modifier.requiredSize(cw.dp, ch.dp)) {
-                        if (m == Mode.EXPANDED) {
+                        if (m == Mode.EXPANDED && r != null) {
+                            ReplyContent(r.target, r.action, topPad = (h + 4).dp,
+                                onSend = { text ->
+                                    r.action.reply?.invoke(text)
+                                    ui.endReply()
+                                    if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onCancel = { ui.endReply() },
+                            )
+                        } else if (m == Mode.EXPANDED) {
                             ExpandedContent(a, now, topPad = (h + 4).dp, showPercent = settings.showPercent, mediaColor = androidx.compose.ui.graphics.Color(settings.mediaColorArgb),
+                                onReply = { target, act -> ui.startReply(target, act) },
                                 onOpen = { run ->
                                     run()
                                     ui.onOpenedApp()

@@ -8,7 +8,13 @@ enum class Kind(val priority: Int) {
 
 enum class ActionIcon { PLAY, PAUSE, PREV, NEXT, ANSWER, HANG_UP, SNOOZE, DISMISS, START, STOP, RESET, OPEN }
 
-data class IslandAction(val label: String, val icon: ActionIcon, val run: () -> Unit)
+/** [reply]: el botón pide texto (Responder); la isla abre un cuadro y le pasa lo escrito. */
+data class IslandAction(val label: String, val icon: ActionIcon, val run: () -> Unit) {
+    var reply: ((String) -> Unit)? = null
+        private set
+
+    constructor(label: String, icon: ActionIcon, run: () -> Unit, reply: ((String) -> Unit)?) : this(label, icon, run) { this.reply = reply }
+}
 
 enum class ChargeEvent { PLUGGED, UNPLUGGED, LOW }
 

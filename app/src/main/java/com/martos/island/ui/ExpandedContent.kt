@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +61,8 @@ private val Small = TextStyle(color = Dim, fontSize = 13.sp)
 /** Alto de la isla expandida para cada tipo (dp), como en la maqueta. */
 fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
     Kind.MEDIA -> 210; Kind.TIMER -> 124; Kind.CALL -> 112; Kind.ALARM -> 112; Kind.NAVIGATION -> 112
-    Kind.CHARGING -> 132; Kind.DOWNLOAD -> 112; Kind.RECORDING -> 104; Kind.NOTIFICATION -> 112
+    Kind.CHARGING -> 132; Kind.DOWNLOAD -> 112; Kind.RECORDING -> 104
+    Kind.NOTIFICATION -> if (a.actions.isNotEmpty()) 172 else 124
     Kind.SYSTEM -> if (a is IslandActivity.SystemState && a.onLevel != null) 150 else 96
 }
 
@@ -65,7 +71,13 @@ fun expandedHeightDp(a: IslandActivity): Int = when (a.kind) {
  * [onAction] envuelve cada botón: ejecuta la acción, reinicia el auto-contraer y vibra.
  */
 @Composable
-fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boolean = true, mediaColor: Color = Color.White, onOpen: ((() -> Unit) -> Unit)? = null, onAction: (() -> Unit) -> Unit) {
+fun ExpandedContent(
+    a: IslandActivity, now: Long, topPad: Dp, showPercent: Boolean = true, mediaColor: Color = Color.White,
+    onOpen: ((() -> Unit) -> Unit)? = null,
+    /** Botón "Responder" de un aviso: la isla pasa a modo respuesta. */
+    onReply: (IslandActivity.Notification, IslandAction) -> Unit = { _, _ -> },
+    onAction: (() -> Unit) -> Unit,
+) {
     /** Lo que abre otra app pasa por [onOpen] (si lo hay) para que la isla se recoja. */
     val open: (() -> Unit) -> Unit = onOpen ?: onAction
     Column(
@@ -81,7 +93,7 @@ fun ExpandedContent(a: IslandActivity, now: Long, topPad: Dp, showPercent: Boole
             is IslandActivity.Navigation -> NavigationExpanded(a)
             is IslandActivity.Download -> DownloadExpanded(a, showPercent)
             is IslandActivity.Recording -> RecordingExpanded(a, now, onAction, open)
-            is IslandActivity.Notification -> NotificationExpanded(a, onAction, open)
+            is IslandActivity.Notification -> NotificationExpanded(a, onAction, open, onReply)
             is IslandActivity.SystemState -> if (a.type == SystemType.FLASHLIGHT && a.onLevel != null) TorchExpanded(a, showPercent, onAction) else RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Sistema", a.label, a.actions, onAction)
         }
     }
@@ -222,14 +234,78 @@ private fun RecordingExpanded(a: IslandActivity.Recording, now: Long, onAction: 
 }
 
 @Composable
-private fun NotificationExpanded(a: IslandActivity.Notification, onAction: (() -> Unit) -> Unit, onOpen: (() -> Unit) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun NotificationExpanded(
+    a: IslandActivity.Notification, onAction: (() -> Unit) -> Unit, onOpen: (() -> Unit) -> Unit,
+    onReply: (IslandActivity.Notification, IslandAction) -> Unit,
+) {
+    // Tocar el mensaje abre la conversación; los botones hacen lo que diga la app.
+    val openApp = a.onOpen?.let { open ->
+        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Abrir") { onOpen(open) }
+    } ?: Modifier
+    Row(openApp, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         AppIcon(a.appIcon, 44.dp)
         Column(Modifier.weight(1f)) {
-            Text("${a.appName} · ${a.title}", style = Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(a.text.ifBlank { a.title }, style = Title.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(a.appName, style = Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(a.title, style = Title.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (a.text.isNotBlank()) Text(a.text, style = Small.copy(color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        a.onOpen?.let { open -> PillButton("Abrir") { onOpen(open) } }
+    }
+    if (a.actions.isNotEmpty()) Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        a.actions.forEach { act ->
+            val r = act.reply
+            if (r != null) PillButton(act.label, strong = true) { onReply(a, act) }
+            else PillButton(act.label) { onAction(act.run) }
+        }
+    }
+}
+
+/** Alto de la isla mientras se responde a un mensaje (dp). */
+const val REPLY_HEIGHT_DP = 184
+
+/** Responder sin salir de donde estés: cuadro de texto en la isla con el teclado normal. */
+@Composable
+fun ReplyContent(target: IslandActivity.Notification, action: IslandAction, topPad: Dp, onSend: (String) -> Unit, onCancel: () -> Unit) {
+    var text by remember(target.key) { mutableStateOf("") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(target.key) {
+        // La ventana tarda un momento en poder recibir el teclado.
+        kotlinx.coroutines.delay(220)
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = topPad, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppIcon(target.appIcon, 32.dp)
+            Column(Modifier.weight(1f)) {
+                Text("${action.label} a ${target.title}", style = Title.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (target.text.isNotBlank()) Text(target.text, style = Small.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (text.isEmpty()) Text("Escribe un mensaje…", style = Small)
+            androidx.compose.foundation.text.BasicTextField(
+                text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                textStyle = Title.copy(fontWeight = FontWeight.Normal),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { if (text.isNotBlank()) onSend(text.trim()) }),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            PillButton("Cancelar") { keyboard?.hide(); onCancel() }
+            PillButton("Enviar", strong = true) { if (text.isNotBlank()) { keyboard?.hide(); onSend(text.trim()) } }
+        }
     }
 }
 
@@ -285,11 +361,11 @@ fun RoundButton(icon: ImageVector, label: String, bg: Color, fg: Color, size: Dp
 }
 
 @Composable
-private fun PillButton(text: String, onClick: () -> Unit) {
+private fun PillButton(text: String, strong: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.16f))
+        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (strong) Color.White else Color.White.copy(alpha = 0.16f))
             .clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = Title.copy(fontSize = 13.sp)) }
+    ) { Text(text, style = Title.copy(fontSize = 13.sp, color = if (strong) Color.Black else Color.White)) }
 }
 
