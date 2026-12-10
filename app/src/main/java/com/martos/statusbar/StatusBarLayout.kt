@@ -1,0 +1,20 @@
+package com.martos.statusbar
+
+/** full = cabe el grupo entero; compact = cabe quitando lo opcional (iconos de avisos o el % de batería). */
+data class SideFit(val full: Boolean, val compact: Boolean)
+
+/**
+ * La barra se aparta de la isla: cada lado enseña lo que cabe entre el borde de la pantalla
+ * y la isla (con un hueco), y lo demás se desvanece. Todo en dp.
+ */
+object StatusBarLayout {
+    const val GAP_DP = 6f
+    const val FADE_MS = 220
+
+    /** Sitio libre a un lado: desde el margen de la pantalla hasta el borde de la isla, menos el hueco. */
+    fun available(screenWidthDp: Float, paddingDp: Float, islandLeft: Float, islandRight: Float, leftSide: Boolean): Float =
+        (if (leftSide) islandLeft - paddingDp else screenWidthDp - paddingDp - islandRight) - GAP_DP
+
+    fun fit(availableDp: Float, fullDp: Float, compactDp: Float): SideFit =
+        SideFit(full = fullDp <= availableDp, compact = compactDp <= availableDp)
+}
