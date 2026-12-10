@@ -32,6 +32,13 @@ object IslandGeometry {
     const val SWAP_STRETCH = 1.04f
 
     /** Burbuja de la otra actividad: más pequeña que la isla y pegada a ella, para no tapar el wifi ni la batería. */
+    /**
+     * La burbuja (y el hueco igual al otro lado) solo entra cuando la isla ya deja sitio.
+     * Si sale antes, con la isla aún a todo el ancho, la aprieta y la isla da un tirón a los lados.
+     */
+    fun bubbleFits(currentWidthDp: Float, islandHeightDp: Int, availableWidthDp: Int): Boolean =
+        currentWidthDp + 2 * (bubbleDp(islandHeightDp) + BUBBLE_GAP_DP) <= availableWidthDp
+
     fun bubbleDp(islandHeightDp: Int): Int = Math.round(islandHeightDp * 0.7f).coerceAtLeast(20)
     const val BUBBLE_GAP_DP = 4
 }

@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Guarda todas las actividades vivas y elige cuál se muestra en la isla
- * (principal) y cuál en la burbuja (secundaria, de otro tipo).
+ * (principal) y cuáles van en la ruleta de la burbuja (hasta 3 más, de otros tipos).
  */
 class IslandRepository(private val now: () -> Long) {
     private val activities = LinkedHashMap<String, IslandActivity>()
@@ -57,8 +57,9 @@ class IslandRepository(private val now: () -> Long) {
             .filter { it.expiresAt?.let { e -> e > t } ?: true }
             .sortedWith(compareByDescending<IslandActivity> { rank(it) }.thenByDescending { it.updatedAt })
         val primary = visible.firstOrNull()
-        val secondary = primary?.let { p -> visible.firstOrNull { it.kind != p.kind } }
-        _state.value = IslandState(primary, secondary)
+        // Una de cada tipo, hasta MAX_SHOWN: música, carga, cronómetro, grabadora…
+        val others = primary?.let { p -> visible.filter { it.kind != p.kind }.distinctBy { it.kind }.take(MAX_SHOWN - 1) }.orEmpty()
+        _state.value = IslandState(primary, others.firstOrNull(), others.drop(1))
         _liveKinds.value = visible.map { it.kind }.distinct()
     }
 
@@ -70,6 +71,7 @@ class IslandRepository(private val now: () -> Long) {
 
     companion object {
         private const val FRESH_EVENT_PRIORITY = 85
+        const val MAX_SHOWN = 4
         val shared: IslandRepository by lazy { IslandRepository(System::currentTimeMillis) }
     }
 }

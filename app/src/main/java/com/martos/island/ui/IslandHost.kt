@@ -2,6 +2,8 @@ package com.martos.island.ui
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -89,10 +91,10 @@ fun IslandHost(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    var chosenKey by remember { mutableStateOf<String?>(null) }
+    var chosen by remember { mutableStateOf<SwapSelection.Choice?>(null) }
     var phase by remember { mutableStateOf(SwapPhase.NONE) }
     var lastSwapAt by remember { mutableLongStateOf(0L) }
-    val shown = SwapSelection.shown(state, chosenKey)
+    val shown = SwapSelection.shown(state, chosen)
 
     LaunchedEffect(shown.primary?.key, shown.primary) {
         ui.onState(shown, fromSwap = System.currentTimeMillis() - lastSwapAt < 800)
@@ -156,7 +158,7 @@ fun IslandHost(
             launch { bubble.animateTo(0f, tween(200, easing = OutEasing)) }
             content.animateTo(0f, tween(200, easing = OutEasing))
             lastSwapAt = System.currentTimeMillis()
-            chosenKey = shown.secondary?.key
+            chosen = SwapSelection.next(state, shown)
             phase = SwapPhase.IN
             enterFromRight = true
             launch {
@@ -181,7 +183,18 @@ fun IslandHost(
     val islandColor = base.copy(alpha = settings.alpha)
     val glowColor = Color(settings.glowColorArgb)
     val shape = RoundedCornerShape(IslandGeometry.corner(r.value).dp)
-    val secondary = shown.secondary?.takeIf { IslandGeometry.showsBubble(mode, hasSecondary = true) }
+    // Al cerrar, la burbuja espera a que la isla deje sitio: si no, la aprieta y la isla da un tirón a los lados.
+    val secondary = shown.secondary?.takeIf {
+        IslandGeometry.showsBubble(mode, hasSecondary = true) && IslandGeometry.bubbleFits(w.value, h, screenW)
+    }
+    // Cuando vuelve a caber, sale con un pequeño "pop" en vez de aparecer de golpe.
+    val bubbleVisible = secondary != null
+    LaunchedEffect(bubbleVisible) {
+        if (bubbleVisible && phase == SwapPhase.NONE) {
+            bubble.snapTo(0f)
+            bubble.animateTo(1f, keyframes { durationMillis = 420; 0f at 0; 1.1f at 240; 0.98f at 340; 1f at 420 })
+        }
+    }
     val bubbleSize = IslandGeometry.bubbleDp(h).dp
     val gap = IslandGeometry.BUBBLE_GAP_DP.dp
 
@@ -244,7 +257,10 @@ fun IslandHost(
                         contentAlignment = Alignment.TopCenter,
                         contentKey = { (m, a) -> m to a.key },
                         transitionSpec = {
-                            ((fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(320, delayMillis = 60), initialScale = 0.97f)) togetherWith fadeOut(tween(110)))
+                            // En el cambio de la burbuja el contenido ya se ha desvanecido entero: un segundo fundido
+                            // aquí volvía a enseñar medio segundo la portada de la música a mitad de camino.
+                            (if (phase != SwapPhase.NONE) EnterTransition.None togetherWith ExitTransition.None
+                            else (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(320, delayMillis = 60), initialScale = 0.97f)) togetherWith fadeOut(tween(110)))
                                 .using(null)
                         },
                         label = "content",

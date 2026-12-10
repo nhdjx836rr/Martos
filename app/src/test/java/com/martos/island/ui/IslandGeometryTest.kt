@@ -62,4 +62,11 @@ class IslandGeometryTest {
         assertEquals(20, IslandGeometry.bubbleDp(24)) // nunca tan pequeña que no se pueda tocar
         assertEquals(4, IslandGeometry.BUBBLE_GAP_DP)
     }
+
+    @Test fun bubble_waits_until_the_closing_island_leaves_room_for_it() {
+        // Isla casi a todo el ancho (cerrándose): la burbuja no cabe y apretaría la isla.
+        assertEquals(false, IslandGeometry.bubbleFits(currentWidthDp = 380f, islandHeightDp = 37, availableWidthDp = 411))
+        // Ya cerrada: cabe de sobra.
+        assertEquals(true, IslandGeometry.bubbleFits(currentWidthDp = 132f, islandHeightDp = 37, availableWidthDp = 411))
+    }
 }

@@ -100,4 +100,8 @@ sealed interface IslandActivity {
     ) : IslandActivity { override val kind get() = Kind.SYSTEM }
 }
 
-data class IslandState(val primary: IslandActivity?, val secondary: IslandActivity?)
+/** primary en la isla, secondary en la burbuja y more = el resto de la ruleta (cada toque a la burbuja pasa a la siguiente). */
+data class IslandState(val primary: IslandActivity?, val secondary: IslandActivity?, val more: List<IslandActivity> = emptyList()) {
+    /** Todas en el orden de la ruleta. */
+    val queue: List<IslandActivity> get() = listOfNotNull(primary, secondary) + more
+}

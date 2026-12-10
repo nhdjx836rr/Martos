@@ -99,4 +99,17 @@ class IslandRepositoryTest {
         assertEquals(listOf(Kind.NOTIFICATION, Kind.MEDIA), repo.liveKinds.value)
     }
 
+
+    @Test fun repository_keeps_up_to_four_different_things_for_the_roulette() {
+        repo.upsert(media())
+        repo.upsert(IslandActivity.Charging("charging", t, null, 50, true, null, null))
+        repo.upsert(IslandActivity.Timer("timer", t, null, "Cronómetro", 0L, false, true, true))
+        repo.upsert(IslandActivity.Recording("rec", t, "com.rec", "Grabando", 0L))
+        repo.upsert(call())
+        val s = repo.state.value
+        val all = listOfNotNull(s.primary, s.secondary) + s.more
+        assertEquals(4, all.size)
+        assertEquals(all.size, all.map { it.kind }.distinct().size)
+        assertEquals(Kind.CALL, s.primary?.kind)
+    }
 }
