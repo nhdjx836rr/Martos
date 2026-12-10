@@ -6,6 +6,12 @@ enum class AnimStyle(val label: String) {
     SPRING("Resorte"), SMOOTH("Suave"), SNAPPY("Rápida"), ELASTIC("Elástica"), GENTLE("Lenta"), JELLY("Gelatina"),
 }
 
+enum class HomeIconShape(val label: String) { SQUIRCLE("Redondeado"), CIRCLE("Círculo"), ORIGINAL("Original") }
+
+enum class HomeClockStyle(val label: String) { LIGHT("Fino"), BOLD("Grueso"), CENTER("Centrado"), HIDDEN("Sin reloj") }
+
+enum class HomeDockStyle(val label: String) { GLASS("Cristal"), DARK("Oscuro"), NONE("Sin fondo") }
+
 enum class VolumeStyle(val label: String) {
     ISLAND("Isla"), PILL("Píldora"), LINE("Línea"), CARD("Tarjeta"), RING("Anillo"), SEG("Segmentos"), BOTTOM("Abajo"), NEON("Neón"),
 }
@@ -67,6 +73,18 @@ data class IslandSettings(
     val barSidePaddingDp: Int = 8,
     /** Pospone un instante los mensajes para que no salga la ventanita de Android (salen en la isla). */
     val hideHeadsUp: Boolean = true,
+    // Pantalla de inicio (launcher)
+    val homeIconSizeDp: Int = 56,
+    val homeIconShape: HomeIconShape = HomeIconShape.SQUIRCLE,
+    val homeLabels: Boolean = true,
+    val homeColumns: Int = 4,
+    val homeClockStyle: HomeClockStyle = HomeClockStyle.LIGHT,
+    val homeDockStyle: HomeDockStyle = HomeDockStyle.GLASS,
+    val homeAccentArgb: Long = 0xFF8B7CFF,
+    /** Apps fijadas en el inicio, en orden ("paquete/actividad" separadas por |). */
+    val homePinned: String = "",
+    /** Apps del dock; null = aún sin tocar (se ponen las de siempre). */
+    val homeDock: String? = null,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),
@@ -84,6 +102,8 @@ data class IslandSettings(
         barTextSp = barTextSp.coerceIn(10, 18),
         barMaxNotifIcons = barMaxNotifIcons.coerceIn(0, 8),
         barSidePaddingDp = barSidePaddingDp.coerceIn(4, 32),
+        homeIconSizeDp = homeIconSizeDp.coerceIn(40, 72),
+        homeColumns = homeColumns.coerceIn(3, 6),
     )
 
     /** Ancho de la isla compacta: nunca sale de la zona segura entre la hora y los iconos. */

@@ -72,6 +72,7 @@ fun HomeScreen(
     onCopyReport: () -> Unit = {},
     onVolume: () -> Unit = {},
     onBar: () -> Unit = {},
+    onHome: () -> Unit = {},
     volumeOn: Boolean = true,
 ) {
     Column(
@@ -158,6 +159,20 @@ fun HomeScreen(
                 drawRoundRect(Color.Black, size = size, cornerRadius = CornerRadius(6.dp.toPx()))
                 drawRoundRect(Color.White, Offset(size.width * 0.08f, size.height * 0.38f), androidx.compose.ui.geometry.Size(size.width * 0.18f, size.height * 0.24f), CornerRadius(2.dp.toPx()))
                 drawRoundRect(Color(0xFF4ADE80), Offset(size.width * 0.72f, size.height * 0.36f), androidx.compose.ui.geometry.Size(size.width * 0.2f, size.height * 0.28f), CornerRadius(2.dp.toPx()))
+            }
+        }
+
+        BigTile("Inicio", "Tu pantalla de inicio: reloj, apps y dock", Modifier.fillMaxWidth(), onHome) {
+            Canvas(Modifier.size(width = 64.dp, height = 22.dp)) {
+                drawRoundRect(Color(0xFF1C1B22), size = size, cornerRadius = CornerRadius(6.dp.toPx()))
+                val d = size.height * 0.56f
+                repeat(4) { i ->
+                    drawRoundRect(
+                        if (i == 0) Color(0xFF8B7CFF) else Color.White.copy(alpha = 0.85f),
+                        Offset(size.width * 0.1f + i * size.width * 0.21f, (size.height - d) / 2),
+                        androidx.compose.ui.geometry.Size(d, d), CornerRadius(d * 0.3f),
+                    )
+                }
             }
         }
 

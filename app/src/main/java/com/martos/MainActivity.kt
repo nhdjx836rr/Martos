@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private var typesDone by mutableStateOf(false)
     private var dndAsked by mutableStateOf(false)
     private var later by mutableStateOf(emptySet<PermissionSteps.Step>())
+    private var homeDefault by mutableStateOf(false)
+    private val roleRequest = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { homeDefault = isHomeDefault() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
                             onCustomize = { screen = Screen.CUSTOMIZE },
                             onVolume = { screen = Screen.VOLUME },
                             onBar = { screen = Screen.BAR },
+                            onHome = { screen = Screen.LAUNCHER },
                             volumeOn = settings.volumeEnabled,
                             onStopwatch = { IslandActions.startOwnStopwatch() },
                             diagnostics = diag.lines(),
@@ -97,6 +100,14 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { screen = Screen.HOME },
                         )
+                        Screen.LAUNCHER -> com.martos.settings.ui.HomeSettingsScreen(
+                            settings = settings,
+                            isDefault = homeDefault,
+                            onChange = update,
+                            onMakeDefault = { if (homeDefault) openHomeSettings() else requestHome() },
+                            onOpen = { startActivity(Intent(this@MainActivity, com.martos.launcher.HomeActivity::class.java)) },
+                            onBack = { screen = Screen.HOME },
+                        )
                         Screen.APPS -> AppFilterScreen(
                             blocked = settings.blockedPackages,
                             onToggle = { pkg -> update { s -> s.copy(blockedPackages = if (pkg in s.blockedPackages) s.blockedPackages - pkg else s.blockedPackages + pkg) } },
@@ -112,6 +123,11 @@ class MainActivity : ComponentActivity() {
                         onDone = { markTypesDone() },
                         onRestricted = { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) },
                     )
+                    // Con los permisos listos, una sola vez: el aviso de Android para usar Martos como inicio.
+                    val askHome = !splash && screen == Screen.HOME && step == null && permissions.canRunIsland && !homeDefault && !prompts.getBoolean("home_asked", false)
+                    androidx.compose.runtime.LaunchedEffect(askHome) {
+                        if (askHome) { kotlinx.coroutines.delay(600); prompts.edit().putBoolean("home_asked", true).apply(); requestHome() }
+                    }
                     androidx.compose.animation.AnimatedVisibility(splash, enter = androidx.compose.animation.EnterTransition.None, exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300))) {
                         com.martos.home.SplashScreen(onDone = { splash = false })
                     }
@@ -131,8 +147,24 @@ class MainActivity : ComponentActivity() {
             )
         }
         dnd = dndGranted()
+        homeDefault = isHomeDefault()
         typesDone = prompts.getBoolean("types_done", false)
         dndAsked = prompts.getBoolean("dnd_asked", false)
+    }
+
+    private fun isHomeDefault(): Boolean =
+        runCatching { getSystemService(android.app.role.RoleManager::class.java)?.isRoleHeld(android.app.role.RoleManager.ROLE_HOME) == true }.getOrDefault(false)
+
+    /** El aviso de Android "¿Usar Martos como aplicación de inicio?"; si no existe, sus ajustes. */
+    private fun requestHome() {
+        val rm = getSystemService(android.app.role.RoleManager::class.java)
+        if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) {
+            runCatching { roleRequest.launch(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) }.onFailure { openHomeSettings() }
+        } else openHomeSettings()
+    }
+
+    private fun openHomeSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
 
     private fun markTypesDone() { prompts.edit().putBoolean("types_done", true).apply(); typesDone = true }
@@ -169,5 +201,5 @@ class MainActivity : ComponentActivity() {
         getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted
     }.getOrDefault(false)
 
-    enum class Screen { HOME, CUSTOMIZE, VOLUME, APPS, BAR }
+    enum class Screen { HOME, CUSTOMIZE, VOLUME, APPS, BAR, LAUNCHER }
 }

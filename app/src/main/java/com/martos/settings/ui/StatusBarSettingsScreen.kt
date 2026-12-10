@@ -103,7 +103,7 @@ fun StatusBarSettingsScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Swatches(colors: List<Pair<String, Long>>, selected: Long, onPick: (Long) -> Unit) {
+internal fun Swatches(colors: List<Pair<String, Long>>, selected: Long, onPick: (Long) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         colors.forEach { (name, argb) ->
             val on = selected == argb

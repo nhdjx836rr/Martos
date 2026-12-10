@@ -83,6 +83,7 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         IslandDiagnostics.update { it.copy(connected = true) }
+        instance = java.lang.ref.WeakReference(this)
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         wm = getSystemService(WindowManager::class.java)
         owner = OverlayLifecycleOwner().also { it.create() }
@@ -243,6 +244,7 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     private fun tearDown() {
+        if (instance?.get() === this) instance = null
         IslandDiagnostics.update { IslandDiagnostics() }
         sources.forEach { runCatching { it.stop() } }
         sources.clear()
@@ -255,6 +257,19 @@ class IslandAccessibilityService : AccessibilityService() {
         view = null
         touchView = null
         owner?.destroy(); owner = null
+    }
+}
+
+/** El servicio en marcha (si lo está): el inicio lo usa para bajar el panel de notificaciones. */
+@Volatile private var instance: java.lang.ref.WeakReference<IslandAccessibilityService>? = null
+
+/** Baja el panel de notificaciones: con el servicio de Martos o, si no está activo, con la API del sistema. */
+fun openNotificationPanel(context: Context) {
+    val s = instance?.get()
+    if (s != null && s.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)) return
+    runCatching {
+        val sb = context.getSystemService("statusbar")
+        Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb)
     }
 }
 

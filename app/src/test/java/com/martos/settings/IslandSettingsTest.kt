@@ -59,4 +59,19 @@ class IslandSettingsTest {
         assertEquals(0, c.barMaxNotifIcons)
         assertEquals(32, c.barSidePaddingDp)
     }
+
+    @Test fun home_defaults() {
+        val d = IslandSettings()
+        assertEquals(56, d.homeIconSizeDp)
+        assertEquals(HomeIconShape.SQUIRCLE, d.homeIconShape)
+        assertEquals(4, d.homeColumns)
+        assertEquals(null, d.homeDock)
+        assertEquals("", d.homePinned)
+    }
+
+    @Test fun home_values_are_clamped() {
+        val c = IslandSettings(homeIconSizeDp = 200, homeColumns = 1).clamped()
+        assertEquals(72, c.homeIconSizeDp)
+        assertEquals(3, c.homeColumns)
+    }
 }
