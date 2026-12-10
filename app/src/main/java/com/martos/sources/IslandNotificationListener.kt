@@ -35,6 +35,7 @@ class IslandNotificationListener : NotificationListenerService() {
         media?.stop(); media = null
         // Sin acceso ya no sabremos cuándo terminan: no dejamos nada colgado en la isla.
         index.clear().forEach { repo.remove(it) }
+        com.martos.statusbar.StatusBarRepository.clearIcons()
         seen.clear()
         scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
     }
@@ -48,6 +49,7 @@ class IslandNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, fromSweep = false)
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        com.martos.statusbar.StatusBarRepository.removeIcon(sbn.key)
         seen.remove(sbn.key)
         firstSeen.remove(sbn.key)
         index.remove(sbn.key)?.let { removeUnlessMessage(it) }
@@ -61,6 +63,10 @@ class IslandNotificationListener : NotificationListenerService() {
     private fun handle(sbn: StatusBarNotification, fromSweep: Boolean) {
         if (sbn.packageName == packageName) return
         val n = sbn.notification ?: return
+        // Barra de arriba: un icono por aviso visible (los "mínimos" tampoco salen en la de Android).
+        if (importanceOf(sbn.key) >= android.app.NotificationManager.IMPORTANCE_LOW) {
+            com.martos.statusbar.StatusBarRepository.putIcon(com.martos.statusbar.NotifIcon(sbn.key, sbn.packageName, smallIconOf(sbn.packageName, n), sbn.postTime))
+        }
         // Los resúmenes de grupo duplican mensajes; pero un aviso fijo (cronómetro, grabadora) puede ser el único.
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && !NotifSignals.isOngoing(n.flags, sbn.isOngoing)) return
         val known = !seen.add(sbn.key)
@@ -181,6 +187,15 @@ class IslandNotificationListener : NotificationListenerService() {
     }
 
     private val icons = HashMap<String, android.graphics.Bitmap?>()
+    private val smallIcons = HashMap<String, android.graphics.Bitmap?>()
+
+    /** Icono pequeño (silueta) del aviso, como el de la barra de Android; la barra lo pinta de su color. */
+    private fun smallIconOf(pkg: String, n: Notification): android.graphics.Bitmap? = smallIcons.getOrPut(pkg) {
+        runCatching<android.graphics.Bitmap?> {
+            val px = (18 * resources.displayMetrics.density).toInt()
+            n.smallIcon?.loadDrawable(this)?.toBitmap(px, px)
+        }.getOrNull()
+    }
 
     /** Icono de la app, guardado para no cargarlo en cada mensaje. */
     private fun iconOf(pkg: String): android.graphics.Bitmap? = icons.getOrPut(pkg) {

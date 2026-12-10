@@ -54,9 +54,18 @@ class SystemStateSource(private val context: Context) : IslandSourceHandle {
         )
     }
 
+    private fun publishRinger(mode: Int) = com.martos.statusbar.StatusBarRepository.update {
+        it.copy(ringer = when (mode) {
+            AudioManager.RINGER_MODE_SILENT -> com.martos.volume.Ringer.SILENT
+            AudioManager.RINGER_MODE_VIBRATE -> com.martos.volume.Ringer.VIBRATE
+            else -> com.martos.volume.Ringer.SOUND
+        })
+    }
+
     private val ringer = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val mode = audio.ringerMode
+            publishRinger(mode)
             if (mode == lastRinger) return
             val first = lastRinger == -1
             lastRinger = mode
@@ -84,6 +93,7 @@ class SystemStateSource(private val context: Context) : IslandSourceHandle {
 
     fun start(): SystemStateSource {
         camera.registerTorchCallback(torch, handler)
+        publishRinger(audio.ringerMode)
         context.registerReceiver(ringer, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
         audio.registerAudioDeviceCallback(devices, handler)
         return this

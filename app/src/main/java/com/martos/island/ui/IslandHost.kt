@@ -86,6 +86,8 @@ fun IslandHost(
     /** Ancho disponible (dp). En la vista previa es el de la tarjeta, no el de la pantalla. */
     widthDp: Int? = null,
     onTouchFrame: (androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp) -> Unit = { _, _ -> },
+    /** Ancho que se ve ahora de la isla (dp, 0 si está escondida): la barra de arriba se aparta de ella. */
+    onIslandWidth: (Float) -> Unit = {},
     ui: IslandUiState = remember { IslandUiState(System::currentTimeMillis) },
 ) {
     val haptic = LocalHapticFeedback.current
@@ -208,6 +210,8 @@ fun IslandHost(
     val touchW = frameW + side + pad * 2
     val touchH = frameH + pad * 2
     LaunchedEffect(touchW, touchH) { onTouchFrame(touchW, touchH) }
+    val visibleW = if (hidden || hideAlpha < 0.05f) 0f else w.value
+    androidx.compose.runtime.SideEffect { onIslandWidth(visibleW) }
     Box(
         (if (fillWindow) Modifier.fillMaxSize().padding(top = pad) else Modifier.size(touchW, touchH).padding(pad)),
         contentAlignment = Alignment.TopCenter,

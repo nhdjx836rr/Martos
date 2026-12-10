@@ -30,6 +30,7 @@ class BatterySource(private val context: Context) : IslandSourceHandle {
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val cur = BatterySnapshot(level * 100 / scale, charging)
+        com.martos.statusbar.StatusBarRepository.update { it.copy(battery = cur.percent, charging = charging) }
         if (cur == prev) return
         val remaining = runCatching { bm.computeChargeTimeRemaining() }.getOrDefault(-1L)
         val minutes = if (remaining > 0) ((remaining + 59_999) / 60_000).toInt() else null

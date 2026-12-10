@@ -35,6 +35,11 @@ import kotlinx.coroutines.launch
 class IslandAccessibilityService : AccessibilityService() {
     private var wm: WindowManager? = null
     private var view: ComposeView? = null
+    /** Barra de arriba de Martos: debajo de la isla, nunca recibe toques. */
+    private var barView: ComposeView? = null
+    private var islandCenterDp by androidx.compose.runtime.mutableFloatStateOf(0f)
+    private var islandWidthDp by androidx.compose.runtime.mutableFloatStateOf(0f)
+    private var barState by mutableStateOf(com.martos.statusbar.StatusBarState())
     private var touchView: View? = null
     private var owner: OverlayLifecycleOwner? = null
     private var scope: CoroutineScope? = null
@@ -54,6 +59,10 @@ class IslandAccessibilityService : AccessibilityService() {
     /** Ventana invisible del tamaño de la isla que recoge los toques y se los pasa a la de dibujo. */
     private val touchParams = overlayParams("Martos toques", WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
     private val ui = com.martos.island.ui.IslandUiState(System::currentTimeMillis)
+    private val barParams = overlayParams("Martos barra", WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply {
+        gravity = Gravity.TOP or Gravity.START
+        width = WindowManager.LayoutParams.MATCH_PARENT
+    }
 
     private fun overlayParams(name: String, extraFlags: Int) = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -76,10 +85,12 @@ class IslandAccessibilityService : AccessibilityService() {
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         wm = getSystemService(WindowManager::class.java)
         owner = OverlayLifecycleOwner().also { it.create() }
+        addBar()
         addOverlay()
         volume = com.martos.volume.VolumeController(this, wm!!, s, owner!!)
         sources += IslandSources.startAll(this)
         s.launch { repo.state.collect { state = it; applyVisibility() } }
+        s.launch { com.martos.statusbar.StatusBarRepository.state.collect { barState = it } }
         s.launch { repo.liveKinds.collect { k -> IslandDiagnostics.update { it.copy(live = k.map { kind -> kind.labelEs() }) } } }
         s.launch {
             SettingsStore(this@IslandAccessibilityService).settings.collect {
@@ -99,7 +110,7 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
             setContent {
-                IslandHost(state = state, settings = settings, ui = ui, fillWindow = true, onTouchFrame = { w, h ->
+                IslandHost(state = state, settings = settings, ui = ui, fillWindow = true, onIslandWidth = { islandWidthDp = it }, onTouchFrame = { w, h ->
                     val d = resources.displayMetrics.density
                     touchParams.width = (w.value * d).toInt()
                     touchParams.height = (h.value * d).toInt()
@@ -129,6 +140,17 @@ class IslandAccessibilityService : AccessibilityService() {
             }
     }
 
+    private fun addBar() {
+        val o = owner ?: return
+        val b = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(o)
+            setViewTreeSavedStateRegistryOwner(o)
+            setViewTreeViewModelStoreOwner(o)
+            setContent { com.martos.statusbar.StatusBarHost(barState, settings, islandCenterDp, islandWidthDp) }
+        }
+        runCatching { wm?.addView(b, barParams) }.onSuccess { barView = b }
+    }
+
     private fun updatePosition(apply: Boolean = true) {
         val w = wm ?: return
         val metrics = w.currentWindowMetrics
@@ -146,11 +168,15 @@ class IslandAccessibilityService : AccessibilityService() {
         params.width = bounds.width()
         params.height = ((DRAW_HEIGHT_DP + 2 * com.martos.island.ui.IslandHostFrame.PAD_DP) * density).toInt()
         touchParams.x = params.x
+        islandCenterDp = (cx + settings.offsetXDp * density) / density
+        // La barra mide lo mismo que la de Android (o lo que baja la cámara, si es más).
+        barParams.height = maxOf(statusBar, cutout?.bottom ?: 0, (24 * density).toInt())
         touchParams.y = params.y
         volume?.update(settings, cy)
         if (apply) {
             view?.let { v -> runCatching { w.updateViewLayout(v, params) } }
             touchView?.let { t -> runCatching { w.updateViewLayout(t, touchParams) } }
+            barView?.let { b -> runCatching { w.updateViewLayout(b, barParams) } }
         }
     }
 
@@ -163,6 +189,7 @@ class IslandAccessibilityService : AccessibilityService() {
         val reason = IslandVisibility.hiddenReason(settings, landscape = isLandscape())
         val hidden = reason != null
         v.visibility = if (hidden) View.GONE else View.VISIBLE
+        barView?.visibility = if (hidden || !settings.barEnabled) View.GONE else View.VISIBLE
         IslandDiagnostics.update {
             it.copy(visible = !hidden, hiddenReason = reason, activity = state.primary?.kind?.name)
         }
@@ -211,6 +238,8 @@ class IslandAccessibilityService : AccessibilityService() {
         volume?.tearDown(); volume = null
         scope?.cancel(); scope = null
         view?.let { v -> runCatching { wm?.removeView(v) } }
+        barView?.let { b -> runCatching { wm?.removeView(b) } }
+        barView = null
         touchView?.let { t -> runCatching { wm?.removeView(t) } }
         view = null
         touchView = null
@@ -229,5 +258,6 @@ object IslandSources {
     fun startAll(context: Context): List<IslandSourceHandle> = listOf(
         com.martos.sources.BatterySource(context).start(),
         com.martos.sources.SystemStateSource(context).start(),
+        com.martos.statusbar.NetworkSource(context).start(),
     )
 }
