@@ -41,7 +41,7 @@ private fun duration(min: Int) = if (min < 60) "$min min" else if (min % 60 == 0
 
 /** Color de la batería: rojo si está baja, verde si no. */
 fun batteryColor(a: IslandActivity.Charging): Color =
-    if (a.event == ChargeEvent.LOW || (!a.charging && a.percent <= 20)) Color(0xFFFF5A5F) else Color(0xFF4ADE80)
+    if (a.event == ChargeEvent.LOW || (!a.charging && a.percent <= 20)) Color(0xFFFF5A5F) else batteryGreen
 
 /** Pila pequeña para la isla cerrada: rayo + pila que se llena con el nivel. */
 @Composable
@@ -79,3 +79,6 @@ fun BatteryBar(a: IslandActivity.Charging, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Verde de la carga (pila, número y la línea que rodea la isla al enchufar). */
+val batteryGreen = Color(0xFF4ADE80)

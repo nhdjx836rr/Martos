@@ -213,6 +213,11 @@ fun IslandHost(
                 .then(if (settings.glow) Modifier.shadow(18.dp, shape, ambientColor = glowColor, spotColor = glowColor).border(1.5.dp, glowColor, shape) else Modifier)
                 .clip(shape)
                 .background(islandColor)
+                // Al enchufar el cargador, la línea verde rodea la isla y se mete dentro.
+                .chargeTrace(
+                    ChargeTrace.keyFor(primary), batteryGreen,
+                    with(androidx.compose.ui.platform.LocalDensity.current) { IslandGeometry.corner(r.value).dp.toPx() },
+                )
                 .clickable(remember { MutableInteractionSource() }, indication = null) {
                     if (settings.haptics && primary != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     ui.onTap()
