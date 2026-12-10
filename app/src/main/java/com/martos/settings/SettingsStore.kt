@@ -67,6 +67,7 @@ class SettingsStore(context: Context) {
         val mediaColor = longPreferencesKey("media_color")
         val barEnabled = booleanPreferencesKey("bar_enabled")
         val barPills = booleanPreferencesKey("bar_pills")
+        val hideSystemIcons = booleanPreferencesKey("hide_system_icons")
         val barSeconds = booleanPreferencesKey("bar_seconds")
         val barDate = booleanPreferencesKey("bar_date")
         val barBatteryPercent = booleanPreferencesKey("bar_battery_percent")
@@ -118,6 +119,7 @@ class SettingsStore(context: Context) {
             mediaColorArgb = this[K.mediaColor] ?: d.mediaColorArgb,
             barEnabled = this[K.barEnabled] ?: d.barEnabled,
             barPills = this[K.barPills] ?: d.barPills,
+            hideSystemIcons = this[K.hideSystemIcons] ?: d.hideSystemIcons,
             barSeconds = this[K.barSeconds] ?: d.barSeconds,
             barDate = this[K.barDate] ?: d.barDate,
             barBatteryPercent = this[K.barBatteryPercent] ?: d.barBatteryPercent,
@@ -149,6 +151,7 @@ class SettingsStore(context: Context) {
         this[K.mediaColor] = s.mediaColorArgb
         this[K.barEnabled] = s.barEnabled
         this[K.barPills] = s.barPills
+        this[K.hideSystemIcons] = s.hideSystemIcons
         this[K.barSeconds] = s.barSeconds
         this[K.barDate] = s.barDate
         this[K.barBatteryPercent] = s.barBatteryPercent

@@ -37,9 +37,38 @@ class MainActivity : ComponentActivity() {
     private var typesDone by mutableStateOf(false)
     private var dndAsked by mutableStateOf(false)
     private var later by mutableStateOf(emptySet<PermissionSteps.Step>())
+    private var shizuku by mutableStateOf(com.martos.system.ShizukuBridge.Status.NOT_RUNNING)
+
+    /** Shizuku ha respondido a nuestra petición de permiso: si dice que sí, Martos se da el permiso de los iconos. */
+    private val shizukuResult = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, result ->
+        if (result == android.content.pm.PackageManager.PERMISSION_GRANTED) connectShizuku() else refreshShizuku()
+    }
+
+    private fun refreshShizuku() { shizuku = com.martos.system.ShizukuBridge.status(this) }
+
+    private fun connectShizuku() {
+        when (com.martos.system.ShizukuBridge.status(this)) {
+            com.martos.system.ShizukuBridge.Status.NEEDS_PERMISSION -> com.martos.system.ShizukuBridge.requestPermission()
+            com.martos.system.ShizukuBridge.Status.READY -> lifecycleScope.launch {
+                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.martos.system.ShizukuBridge.grantSecureSettings(this@MainActivity) }
+                refreshShizuku()
+                android.widget.Toast.makeText(this@MainActivity, if (ok) "¡Conectado! Ya puedes esconder los iconos de Android" else "No se pudo. Prueba con el comando de ordenador", android.widget.Toast.LENGTH_LONG).show()
+            }
+            com.martos.system.ShizukuBridge.Status.NOT_RUNNING -> openShizuku()
+            com.martos.system.ShizukuBridge.Status.DONE -> Unit
+        }
+    }
+
+    /** Abre Shizuku si está instalado; si no, su ficha en la tienda. */
+    private fun openShizuku() {
+        val launch = packageManager.getLaunchIntentForPackage(com.martos.system.ShizukuBridge.SHIZUKU_PACKAGE)
+        runCatching { startActivity(launch ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${com.martos.system.ShizukuBridge.SHIZUKU_PACKAGE}"))) }
+            .onFailure { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))) } }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuResult) }
         enableEdgeToEdge()
         setContent {
             MartosTheme {
@@ -91,6 +120,18 @@ class MainActivity : ComponentActivity() {
                         Screen.BAR -> com.martos.settings.ui.StatusBarSettingsScreen(
                             settings = settings,
                             onChange = update,
+                            shizukuStatus = shizuku.label,
+                            canHideSystemIcons = shizuku == com.martos.system.ShizukuBridge.Status.DONE,
+                            onConnectShizuku = { connectShizuku() },
+                            onCopyAdb = {
+                                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("Comando", com.martos.system.ShizukuBridge.adbCommand(this@MainActivity)))
+                                android.widget.Toast.makeText(this@MainActivity, "Comando copiado", android.widget.Toast.LENGTH_SHORT).show()
+                            },
+                            onHideSystemIcons = { on ->
+                                update { it.copy(hideSystemIcons = on) }
+                                if (!on) com.martos.system.SystemIcons.sync(this@MainActivity, hide = false)
+                            },
                             onOpenNotificationSettings = {
                                 runCatching { startActivity(Intent("android.settings.NOTIFICATION_SETTINGS")) }
                                     .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
@@ -121,6 +162,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() {
+        refreshShizuku()
         super.onResume()
         permissions = PermissionState.read(this)
         crash = CrashLog.read(this)
@@ -168,6 +210,11 @@ class MainActivity : ComponentActivity() {
     private fun dndGranted() = runCatching {
         getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted
     }.getOrDefault(false)
+
+    override fun onDestroy() {
+        runCatching { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuResult) }
+        super.onDestroy()
+    }
 
     enum class Screen { HOME, CUSTOMIZE, VOLUME, APPS, BAR }
 }
