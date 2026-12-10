@@ -26,15 +26,17 @@ class WindowSizer {
     fun onHidden(): Pair<Int, Int>? = pending?.also { applied = it; pending = null }
 
     /**
-     * Ajustes nuevos. true si la ventana es de otro tipo (estilo, largo o lado) y hay que volver al tamaño base;
-     * la última medida queda guardada para ajustarla en cuanto se pueda.
+     * Ajustes nuevos. true si la ventana es de otro tipo (estilo, largo o lado) y hay que volver al tamaño base.
+     * La medida del estilo anterior no vale (la tarjeta no mide lo que la isla): se olvida y se mide de nuevo,
+     * si no la ventana se quedaba con el tamaño viejo y recortaba la barra o su panel.
      */
     fun onWindow(w: VolumeWindow, left: Boolean): Boolean {
         val key = w to left
         if (key == window) return false
         window = key
         applied = null
-        pending = measured
+        pending = null
+        measured = null
         return true
     }
 }

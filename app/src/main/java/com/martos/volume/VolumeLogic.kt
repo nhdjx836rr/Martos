@@ -36,6 +36,17 @@ object VolumeLogic {
     fun wakesSound(stream: Int, percent: Int, ringer: Ringer): Boolean =
         (stream == 2 || stream == 5) && percent > 0 && ringer != Ringer.SOUND
 
+    /**
+     * Volumen para un punto del anillo (arco de 270°, de abajo a la izquierda por arriba hasta abajo a la derecha).
+     * Sigue el círculo: da igual lo cerca del centro que toques. En el hueco de abajo va al extremo más cercano.
+     */
+    fun percentOnRing(x: Float, y: Float, width: Float, height: Float): Int {
+        val deg = Math.toDegrees(kotlin.math.atan2((y - height / 2).toDouble(), (x - width / 2).toDouble()))
+        val rel = ((deg - 135.0) % 360.0 + 360.0) % 360.0
+        if (rel > 270.0) return if (rel < 315.0) 100 else 0
+        return Math.round(rel / 270.0 * 100.0).toInt()
+    }
+
     /** Desde dónde se estira el panel: el borde que toca la barra (x, y de 0 a 1). */
     fun panelOrigin(place: VolumeWindow.Place, left: Boolean): Pair<Float, Float> = when (place) {
         VolumeWindow.Place.SIDE -> (if (left) 0f else 1f) to 0.5f

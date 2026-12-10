@@ -42,4 +42,14 @@ class WindowSizerTest {
         assertEquals(false, s.onWindow(w, left = false))
         assertEquals(true, s.onWindow(w, left = true))
     }
+
+    @Test fun switching_style_forgets_the_old_style_size() {
+        val s = WindowSizer()
+        s.onWindow(VolumeWindow(400, 360, VolumeWindow.Place.SIDE), left = false)
+        s.onContent(100 to 300, visible = false)
+        s.onWindow(VolumeWindow(VolumeWindow.FULL, 480, VolumeWindow.Place.TOP), left = false)
+        // La medida de la tarjeta no vale para la isla: se espera a medir la isla.
+        assertNull(s.onHidden())
+        assertEquals(900 to 600, s.onContent(900 to 600, visible = false))
+    }
 }

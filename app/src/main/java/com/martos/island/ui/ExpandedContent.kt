@@ -233,19 +233,21 @@ private fun NotificationExpanded(a: IslandActivity.Notification, onAction: (() -
     }
 }
 
-/** Linterna: brillo con una barra que se arrastra, y botón para apagarla. */
+/** Linterna: linterna grande alumbrando, su brillo, botón para apagarla y una barra ancha de brillo. */
 @Composable
 private fun TorchExpanded(a: IslandActivity.SystemState, showPercent: Boolean, onAction: (() -> Unit) -> Unit) {
     var value by remember(a.key) { mutableFloatStateOf(a.level ?: 1f) }
-    RowWithActions(IslandIcons.forSystem(a.type), a.kind.tint(), "Linterna", if (showPercent) "Brillo ${(value * 100).toInt()}%" else "Brillo", a.actions, onAction)
-    androidx.compose.material3.Slider(
-        value = value,
-        onValueChange = { v -> value = v; a.onLevel?.invoke(v) },
-        onValueChangeFinished = { onAction {} },
-        colors = androidx.compose.material3.SliderDefaults.colors(
-            thumbColor = Color.White, activeTrackColor = a.kind.tint(), inactiveTrackColor = Color.White.copy(alpha = 0.18f),
-        ),
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TorchGlyph(value, Modifier.size(width = 64.dp, height = 36.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Linterna", style = Small.copy(fontSize = 12.sp))
+            Text(if (showPercent) "Brillo ${(value * 100).toInt()}%" else "Encendida", style = Title.copy(color = TorchColor), maxLines = 1)
+        }
+        a.actions.forEach { act ->
+            RoundButton(IslandIcons.forAction(act.icon), act.label, Color.White.copy(alpha = 0.14f), Color.White, size = 48.dp) { onAction(act.run) }
+        }
+    }
+    TorchSlider(value, showPercent = false, onLevel = { v -> value = v; a.onLevel?.invoke(v) }, onDone = { onAction {} })
 }
 
 @Composable

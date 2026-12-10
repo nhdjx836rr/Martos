@@ -39,6 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
@@ -117,13 +120,20 @@ fun VolumeHud(
     val track = remember { arrayOfNulls<Rect>(1) }
     val tm = Modifier.onGloballyPositioned { track[0] = it.boundsInRoot() }
 
+    val ring = s.volumeStyle == VolumeStyle.RING
+    // Anillo: el volumen sigue el círculo (ángulo), no arriba y abajo.
+    val ringAt = { px: Float, py: Float ->
+        val piece = zones["bar"]; val t = track[0]
+        if (piece != null && t != null) VolumeLogic.percentOnRing(piece.left + px - t.left, piece.top + py - t.top, t.width, t.height) else null
+    }
     val gestures = Modifier
-        .pointerInput(vertical) {
+        .pointerInput(vertical, ring) {
             detectTapGestures(
                 onPress = { onTouch() },
                 onLongPress = { state.menuOpen = true; onTouch() },
                 // Un toque pone el volumen justo donde tocas.
                 onTap = { p ->
+                    if (ring) { ringAt(p.x, p.y)?.let(latestOnPercent); onTouch(); return@detectTapGestures }
                     val piece = zones["bar"]
                     val t = track[0]
                     latestOnPercent(
@@ -134,10 +144,11 @@ fun VolumeHud(
                 },
             )
         }
-        .pointerInput(vertical) {
+        .pointerInput(vertical, ring) {
             var acc = 0f
             detectDragGestures(onDragStart = { acc = latestPercent.toFloat(); onTouch() }) { change, d ->
                 change.consume()
+                if (ring) { ringAt(change.position.x, change.position.y)?.let(latestOnPercent); onTouch(); return@detectDragGestures }
                 val t = track[0]
                 val span = (if (t != null) (if (vertical) t.height else t.width) else (if (vertical) size.height else size.width).toFloat()).coerceAtLeast(1f)
                 acc = (acc + (if (vertical) -d.y else d.x) / span * 100f).coerceIn(0f, 100f)
@@ -379,68 +390,101 @@ private fun RingerMenu(current: Ringer, vertical: Boolean, bg: Color, ink: Color
 
 /**
  * Lo que sale al mantener pulsada la barra: el modo (Sonido, Vibración, Silencio), un botón a los ajustes
- * del sistema y una pildorita fina por cada volumen, del mismo estilo que la barra.
- * De lado: botones en columna y pildoritas en fila, todo del mismo alto que la barra.
- * Arriba o abajo: botones en fila y pildoritas una debajo de otra, del mismo ancho.
+ * del sistema y un control por cada volumen, con la misma pinta que la barra elegida:
+ * pildoritas, tarjetitas, líneas, neón, segmentos o anillos. De lado todo mide lo mismo que la barra;
+ * arriba o abajo, botones en fila y barritas una debajo de otra, del mismo ancho.
  */
 @Composable
 private fun VolumePanel(
     st: VolumeHudState, vertical: Boolean, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean,
     onRinger: (Ringer) -> Unit, onStream: (StreamDef, Int) -> Unit, onSettings: () -> Unit,
 ) {
+    val style = s.volumeStyle
+    val neon = style == VolumeStyle.NEON
     val onAccent = if (accent.luminanceish() > 0.6f) Color.Black else Color.White
-    val buttons: @Composable () -> Unit = {
-        listOf(Ringer.SOUND, Ringer.VIBRATE, Ringer.SILENT).forEach { r ->
-            val on = r == st.ringer
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(if (on) accent else bg)
-                    .clickable(enabled = enabled) { onRinger(r) },
-                contentAlignment = Alignment.Center,
-            ) { RingerGlyph(r, if (on) onAccent else ink, Modifier.size(18.dp)) }
-        }
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(bg).clickable(enabled = enabled, onClick = onSettings),
-            contentAlignment = Alignment.Center,
-        ) { Canvas(Modifier.size(18.dp)) { gear(ink) } }
+    val btnShape = when (style) {
+        VolumeStyle.SEG -> RoundedCornerShape(12.dp)
+        VolumeStyle.CARD -> RoundedCornerShape(14.dp)
+        else -> CircleShape
     }
-    if (vertical) {
-        val len = s.volumeLengthDp.dp
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.height(len), verticalArrangement = Arrangement.SpaceEvenly) { buttons() }
-            st.streams.forEach { lv -> MiniPill(lv, true, s, bg, ink, accent, enabled, Modifier.width(28.dp).height(len), onStream) }
+    val button: @Composable (Boolean, Dp, () -> Unit, @Composable (Color) -> Unit) -> Unit = { on, size, click, glyph ->
+        val m = Modifier.size(size).clip(btnShape)
+        val styled = when {
+            neon && on -> m.background(accent.copy(alpha = 0.22f)).border(1.5.dp, accent, btnShape)
+            neon -> m.background(bg).border(1.dp, accent.copy(alpha = 0.35f), btnShape)
+            on -> m.background(accent)
+            else -> m.background(bg)
         }
-    } else {
-        val w = s.volumeLengthDp.coerceAtLeast(260).dp
-        Column(Modifier.width(w), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { buttons() }
-            st.streams.forEach { lv -> MiniPill(lv, false, s, bg, ink, accent, enabled, Modifier.fillMaxWidth().height(30.dp), onStream) }
+        Box(styled.clickable(enabled = enabled, onClick = click), contentAlignment = Alignment.Center) {
+            glyph(if (neon) accent else if (on) onAccent else ink)
+        }
+    }
+    val buttons: @Composable (Dp) -> Unit = { size ->
+        listOf(Ringer.SOUND, Ringer.VIBRATE, Ringer.SILENT).forEach { r ->
+            button(r == st.ringer, size, { onRinger(r) }) { c -> RingerGlyph(r, c, Modifier.size(size * 0.45f)) }
+        }
+        button(false, size, onSettings) { c -> Canvas(Modifier.size(size * 0.45f)) { gear(c) } }
+    }
+    val one: @Composable (StreamLevel, Boolean) -> Unit = { lv, vert ->
+        when (style) {
+            VolumeStyle.RING -> MiniRing(lv, s, bg, ink, accent, enabled, onStream)
+            VolumeStyle.LINE, VolumeStyle.NEON -> if (vert) MiniLine(lv, s, bg, ink, accent, enabled, neon, onStream)
+                else MiniPill(lv, false, s, bg, ink, accent, enabled, Modifier.fillMaxWidth().height(30.dp), onStream)
+            VolumeStyle.SEG -> MiniSeg(lv, s, bg, ink, accent, enabled, onStream)
+            VolumeStyle.CARD -> MiniCard(lv, s, bg, ink, accent, enabled, onStream)
+            else -> if (vert) MiniPill(lv, true, s, bg, ink, accent, enabled, Modifier.width(28.dp).height(s.volumeLengthDp.dp), onStream)
+                else MiniPill(lv, false, s, bg, ink, accent, enabled, Modifier.fillMaxWidth().height(30.dp), onStream)
+        }
+    }
+    when {
+        style == VolumeStyle.RING -> {
+            // Anillo: un bloque cuadrado; fila de 4 botones encima de 4 anillitos en 2x2.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(30.dp) }
+                st.streams.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { one(it, true) } }
+                }
+            }
+        }
+        vertical -> Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) { buttons(38.dp) }
+            st.streams.forEach { one(it, true) }
+        }
+        else -> Column(Modifier.width(s.volumeLengthDp.coerceAtLeast(260).dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { buttons(40.dp) }
+            st.streams.forEach { one(it, false) }
         }
     }
 }
 
-/** Pildorita de un volumen, como la barra pero fina: tocar pone el volumen donde tocas y arrastrar lo mueve. */
+/** Toque y arrastre sobre un control pequeño: el volumen va donde está el dedo. */
+private fun Modifier.streamInput(enabled: Boolean, def: StreamDef, at: (Offset, Int, Int) -> Int, onStream: (StreamDef, Int) -> Unit): Modifier =
+    if (!enabled) this else this
+        .pointerInput(def) { detectTapGestures { p -> onStream(def, at(p, size.width, size.height)) } }
+        .pointerInput(def) { detectDragGestures { change, _ -> change.consume(); onStream(def, at(change.position, size.width, size.height)) } }
+
+@Composable
+private fun streamLevel(lv: StreamLevel): Float {
+    val l by animateFloatAsState(lv.percent / 100f, spring(0.8f, Spring.StiffnessMediumLow), label = "stream")
+    return l
+}
+
+private val vAt = { p: Offset, w: Int, h: Int -> VolumeLogic.percentAt(p.x, p.y, w.toFloat(), h.toFloat(), true) }
+
+/** Pildorita fina, como la píldora: tocar pone el volumen donde tocas y arrastrar lo mueve. */
 @Composable
 private fun MiniPill(
     lv: StreamLevel, vertical: Boolean, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean,
     modifier: Modifier, onStream: (StreamDef, Int) -> Unit,
 ) {
-    val level by animateFloatAsState(lv.percent / 100f, spring(0.8f, Spring.StiffnessMediumLow), label = "stream")
+    val level = streamLevel(lv)
     val latest by rememberUpdatedState(onStream)
     val def = lv.def
     val at = { p: Offset, w: Int, h: Int -> VolumeLogic.percentAt(p.x, p.y, w.toFloat(), h.toFloat(), vertical) }
     val onAccent = if (accent.luminanceish() > 0.6f) Color.Black else Color.White
     Box(
-        modifier
-            .clip(CircleShape)
-            .background(bg)
-            .pointerInput(enabled, vertical) {
-                if (!enabled) return@pointerInput
-                detectTapGestures { p -> latest(def, at(p, size.width, size.height)) }
-            }
-            .pointerInput(enabled, vertical) {
-                if (!enabled) return@pointerInput
-                detectDragGestures { change, _ -> change.consume(); latest(def, at(change.position, size.width, size.height)) }
-            }
+        modifier.clip(CircleShape).background(bg)
+            .streamInput(enabled, def, at) { d, p -> latest(d, p) }
             .semantics { contentDescription = "${def.label} ${lv.percent}%" },
     ) {
         if (vertical) {
@@ -453,6 +497,106 @@ private fun MiniPill(
             Text(def.label, Modifier.align(Alignment.CenterStart).padding(start = 32.dp), color = if (level > 0.45f) onAccent else ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (s.showPercent) Text("${lv.percent}", Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), color = if (level > 0.92f) onAccent else ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+/** Tarjetita: como la tarjeta pero estrecha (icono, pista fina y número). */
+@Composable
+private fun MiniCard(lv: StreamLevel, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean, onStream: (StreamDef, Int) -> Unit) {
+    val level = streamLevel(lv)
+    val latest by rememberUpdatedState(onStream)
+    Column(
+        Modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(horizontal = 8.dp, vertical = 14.dp)
+            .semantics { contentDescription = "${lv.def.label} ${lv.percent}%" },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        StreamGlyph(lv.def.icon, ink, Modifier.size(16.dp))
+        Box(
+            Modifier.width(18.dp).height((s.volumeLengthDp - 70).dp).streamInput(enabled, lv.def, vAt) { d, p -> latest(d, p) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.width(s.volumeThicknessDp.dp.coerceIn(4.dp, 10.dp)).fillMaxHeight().clip(CircleShape).background(ink.copy(alpha = 0.15f))) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).clip(CircleShape).background(accent))
+            }
+        }
+        Text(if (s.showPercent) "${lv.percent}" else "", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Línea fina (o neón con su brillo), con la burbuja del número encima y el icono debajo, como la barra. */
+@Composable
+private fun MiniLine(lv: StreamLevel, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean, glow: Boolean, onStream: (StreamDef, Int) -> Unit) {
+    val level = streamLevel(lv)
+    val latest by rememberUpdatedState(onStream)
+    val t = (s.volumeThicknessDp * 0.7f).dp.coerceIn(3.dp, 8.dp)
+    Column(
+        Modifier.semantics { contentDescription = "${lv.def.label} ${lv.percent}%" },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (s.showPercent) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 6.dp, vertical = 3.dp)) {
+            Text("${lv.percent}", color = if (glow) accent else ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+        // La zona que se toca es más ancha que la línea, para que sea fácil de coger.
+        Canvas(Modifier.width(26.dp).height(s.volumeLengthDp.dp).streamInput(enabled, lv.def, vAt) { d, p -> latest(d, p) }) {
+            val x = size.width / 2
+            val sw = t.toPx()
+            val top = sw / 2
+            val bottom = size.height - sw / 2
+            val y = bottom - (bottom - top) * level
+            drawLine(if (glow) accent.copy(alpha = 0.18f) else bg, Offset(x, top), Offset(x, bottom), sw, StrokeCap.Round)
+            if (glow) listOf(4f to 0.12f, 2.2f to 0.22f, 1.4f to 0.4f).forEach { (k, a) ->
+                drawLine(accent.copy(alpha = a), Offset(x, y), Offset(x, bottom), sw * k, StrokeCap.Round)
+            }
+            drawLine(accent, Offset(x, y), Offset(x, bottom), sw, StrokeCap.Round)
+        }
+        StreamGlyph(lv.def.icon, if (glow) accent else ink, Modifier.size(16.dp))
+    }
+}
+
+/** Columna de segmentos, como la barra de segmentos pero estrecha. */
+@Composable
+private fun MiniSeg(lv: StreamLevel, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean, onStream: (StreamDef, Int) -> Unit) {
+    val level = streamLevel(lv)
+    val latest by rememberUpdatedState(onStream)
+    val count = 15
+    Column(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(bg).padding(8.dp)
+            .semantics { contentDescription = "${lv.def.label} ${lv.percent}%" },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(if (s.showPercent) "${lv.percent}" else "", color = ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Canvas(Modifier.width(18.dp).height((s.volumeLengthDp - 70).dp).streamInput(enabled, lv.def, vAt) { d, p -> latest(d, p) }) {
+            val gap = 3.dp.toPx()
+            val h = (size.height - gap * (count - 1)) / count
+            val lit = (level * count + 0.001f).toInt()
+            for (i in 0 until count) {
+                val y = size.height - (i + 1) * h - i * gap
+                drawRoundRect(if (i < lit) accent else ink.copy(alpha = 0.14f), Offset(0f, y), Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+            }
+        }
+        StreamGlyph(lv.def.icon, ink, Modifier.size(16.dp))
+    }
+}
+
+/** Anillito con su icono en el centro: tocar o arrastrar sigue el círculo, como el anillo grande. */
+@Composable
+private fun MiniRing(lv: StreamLevel, s: IslandSettings, bg: Color, ink: Color, accent: Color, enabled: Boolean, onStream: (StreamDef, Int) -> Unit) {
+    val level = streamLevel(lv)
+    val latest by rememberUpdatedState(onStream)
+    val ringAt = { p: Offset, w: Int, h: Int -> VolumeLogic.percentOnRing(p.x, p.y, w.toFloat(), h.toFloat()) }
+    Box(
+        Modifier.size(64.dp).clip(CircleShape).background(bg).streamInput(enabled, lv.def, ringAt) { d, p -> latest(d, p) }
+            .semantics { contentDescription = "${lv.def.label} ${lv.percent}%" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(52.dp)) {
+            val sw = (s.volumeThicknessDp * 0.6f).coerceIn(3f, 6f).dp.toPx()
+            val inset = sw / 2
+            val arc = Size(size.width - sw, size.height - sw)
+            drawArc(ink.copy(alpha = 0.15f), 135f, 270f, false, Offset(inset, inset), arc, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(accent, 135f, 270f * level, false, Offset(inset, inset), arc, style = Stroke(sw, cap = StrokeCap.Round))
+        }
+        StreamGlyph(lv.def.icon, ink, Modifier.size(16.dp))
     }
 }
 

@@ -127,4 +127,19 @@ class VolumeLogicTest {
         assertEquals(0.5f to 1f, VolumeLogic.panelOrigin(VolumeWindow.Place.BOTTOM, left = false))
         assertEquals(0.5f to 0f, VolumeLogic.panelOrigin(VolumeWindow.Place.TOP, left = false))
     }
+
+    @Test fun ring_follows_the_circle() {
+        // Anillo de 100x100: empieza abajo a la izquierda, sube por arriba y acaba abajo a la derecha.
+        val c = 50f
+        fun at(deg: Double, r: Float = 40f) = VolumeLogic.percentOnRing(
+            c + r * kotlin.math.cos(Math.toRadians(deg)).toFloat(), c + r * kotlin.math.sin(Math.toRadians(deg)).toFloat(), 100f, 100f,
+        )
+        assertEquals(0, at(135.0))
+        assertEquals(50, at(270.0))
+        assertEquals(100, at(45.0))
+        assertEquals(83, at(0.0))
+        // El hueco de abajo: cada mitad va al extremo más cercano.
+        assertEquals(100, at(80.0))
+        assertEquals(0, at(100.0))
+    }
 }

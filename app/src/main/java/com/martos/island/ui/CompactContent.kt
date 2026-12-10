@@ -57,7 +57,9 @@ fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int, sho
                 is IslandActivity.Media -> AlbumArt(a.art, (heightDp - 12).dp, corner = 5.dp)
                 is IslandActivity.Notification -> AppIcon(a.appIcon, (heightDp - 10).dp)
                 is IslandActivity.Charging -> BatteryGlyph(a)
-                else -> Icon(leadingIcon(a), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+                else -> if (a is IslandActivity.SystemState && a.type == SystemType.FLASHLIGHT) {
+                    TorchGlyph(a.level ?: 1f, Modifier.size(width = 30.dp, height = 18.dp))
+                } else Icon(leadingIcon(a), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
             }
         }
         Spacer(Modifier.weight(1f))
@@ -66,7 +68,9 @@ fun CompactContent(a: IslandActivity, heightDp: Int, now: Long, sideDp: Int, sho
                 is IslandActivity.Media -> Equalizer(playing = a.isPlaying, color = tint, barHeight = 15.dp)
                 is IslandActivity.Charging -> Text(compactText(a, now), style = Tabular.copy(color = batteryColor(a)), fontSize = 13.sp, maxLines = 1, softWrap = false)
                 else -> Text(
-                    compactText(a, now, showPercent), style = Tabular.copy(color = tint), fontSize = 12.sp, maxLines = 1,
+                    compactText(a, now, showPercent),
+                    style = Tabular.copy(color = if (a is IslandActivity.SystemState && a.type == SystemType.FLASHLIGHT) TorchColor else tint),
+                    fontSize = 12.sp, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false,
                 )
             }
