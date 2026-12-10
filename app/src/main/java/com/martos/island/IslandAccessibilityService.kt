@@ -200,10 +200,7 @@ class IslandAccessibilityService : AccessibilityService() {
         val reason = IslandVisibility.hiddenReason(settings, landscape = isLandscape())
         val hidden = reason != null
         v.visibility = if (hidden) View.GONE else View.VISIBLE
-        val barShown = !hidden && settings.barEnabled
-        barView?.visibility = if (barShown) View.VISIBLE else View.GONE
-        // Los iconos de Android solo se esconden mientras se ve la barra de Martos (nunca te quedas sin hora).
-        com.martos.system.SystemIcons.sync(this, hide = barShown && settings.hideSystemIcons)
+        barView?.visibility = if (hidden || !settings.barEnabled) View.GONE else View.VISIBLE
         IslandDiagnostics.update {
             it.copy(visible = !hidden, hiddenReason = reason, activity = state.primary?.kind?.name)
         }
@@ -246,7 +243,6 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     private fun tearDown() {
-        com.martos.system.SystemIcons.sync(this, hide = false)
         IslandDiagnostics.update { IslandDiagnostics() }
         sources.forEach { runCatching { it.stop() } }
         sources.clear()

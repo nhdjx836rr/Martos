@@ -54,11 +54,6 @@ fun StatusBarSettingsScreen(
     settings: IslandSettings,
     onChange: ((IslandSettings) -> IslandSettings) -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    shizukuStatus: String = "",
-    canHideSystemIcons: Boolean = false,
-    onConnectShizuku: () -> Unit = {},
-    onCopyAdb: () -> Unit = {},
-    onHideSystemIcons: (Boolean) -> Unit = {},
     onBack: () -> Unit,
 ) {
     Column(
@@ -73,30 +68,6 @@ fun StatusBarSettingsScreen(
             Text("Martos dibuja la hora y los iconos. Cuando la isla se abre, las píldoras se encogen y lo que no cabe se desvanece.", style = MaterialTheme.typography.bodySmall)
         }
         BarPreview(settings)
-        Section("Quitar los iconos de Android (avanzado)") {
-            Text(
-                "Con la app Shizuku, Martos puede esconder la hora y los iconos de Android en todo el móvil y dejar solo los suyos. " +
-                    "Solo hay que conectarlo una vez: el permiso se queda aunque reinicies.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text("Estado: $shizukuStatus", style = MaterialTheme.typography.labelLarge)
-            if (!canHideSystemIcons) {
-                Text(
-                    "1. Instala Shizuku y ábrelo.\n2. Arráncalo con \"Depuración inalámbrica\" (Shizuku te guía).\n3. Vuelve aquí y pulsa Conectar.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    androidx.compose.material3.Button(onClick = onConnectShizuku) { Text("Conectar con Shizuku") }
-                    OutlinedButton(onClick = onCopyAdb) { Text("Copiar comando de PC") }
-                }
-            }
-            SwitchRow("Esconder los iconos de Android", settings.hideSystemIcons && canHideSystemIcons) { v -> if (canHideSystemIcons) onHideSystemIcons(v) }
-            Text(
-                "Funciona muy bien en Pixel y Android limpios; en algunas marcas puede quedar algún icono. " +
-                    "Si desinstalas Martos, apaga esto antes para que vuelvan los iconos de Android.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
         Section("Colores") {
             Text(if (settings.barPills) "Píldoras" else "Fondo", style = MaterialTheme.typography.labelLarge)
             Swatches(listOf("Negro" to 0xFF000000L) + IslandSettings.PALETTE.drop(1) + ("Blanco" to 0xFFFFFFFFL), settings.barColorArgb) { c -> onChange { it.copy(barColorArgb = c) } }

@@ -67,8 +67,6 @@ data class IslandSettings(
     val barSidePaddingDp: Int = 8,
     /** Pospone un instante los mensajes para que no salga la ventanita de Android (salen en la isla). */
     val hideHeadsUp: Boolean = true,
-    /** Con el permiso de Shizuku: esconde los iconos de la barra de Android y deja solo los de Martos. */
-    val hideSystemIcons: Boolean = false,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),
