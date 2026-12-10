@@ -173,17 +173,21 @@ fun VolumeHud(
         },
         contentAlignment = outer,
     ) {
-        val move = spring<IntOffset>(0.82f, 520f)
+        val move = spring<IntOffset>(VolumeMotion.SHOW_DAMPING, VolumeMotion.SHOW_STIFFNESS)
+        // Sale igual de rápido que entra: mismo muelle (sin rebote) y se desvanece solo al final.
+        val back = spring<IntOffset>(VolumeMotion.HIDE_DAMPING, VolumeMotion.HIDE_STIFFNESS)
+        val fadeAway = fadeOut(tween(VolumeMotion.HIDE_FADE_MS, delayMillis = VolumeMotion.HIDE_FADE_DELAY_MS))
         val (enter, exit) = when (place) {
             VolumeWindow.Place.SIDE -> {
                 val from = { w: Int -> if (s.volumeLeft) -w else w }
-                (slideInHorizontally(move, from) + fadeIn(tween(160))) to (slideOutHorizontally(tween(220), from) + fadeOut(tween(180)))
+                (slideInHorizontally(move, from) + fadeIn(tween(160))) to (slideOutHorizontally(back, from) + fadeAway)
             }
             VolumeWindow.Place.BOTTOM ->
-                (slideInVertically(move) { it } + fadeIn(tween(160))) to (slideOutVertically(tween(220)) { it } + fadeOut(tween(180)))
+                (slideInVertically(move) { it } + fadeIn(tween(160))) to (slideOutVertically(back) { it } + fadeAway)
             VolumeWindow.Place.TOP -> {
                 val origin = TransformOrigin(0.5f, 0f)
-                (scaleIn(spring(0.7f, 420f), 0.4f, origin) + fadeIn(tween(140))) to (scaleOut(tween(200), 0.4f, origin) + fadeOut(tween(180)))
+                (scaleIn(spring(0.7f, 420f), 0.4f, origin) + fadeIn(tween(140))) to
+                    (scaleOut(spring(VolumeMotion.HIDE_DAMPING, 420f), 0.4f, origin) + fadeAway)
             }
         }
         // Empieza siempre escondida: así hasta la primera vez entra con su animación.
@@ -214,8 +218,8 @@ fun VolumeHud(
                 // al abrirlo o cerrarlo, y la barra no da tirones.
                 val open = state.menuOpen
                 // Se estira desde la barra: crece desde el borde que la toca, con un pelín de rebote.
-                val grow by animateFloatAsState(if (open) 1f else 0f, if (open) spring(0.72f, 420f) else tween(170), label = "panel")
-                val fade by animateFloatAsState(if (open) 1f else 0f, tween(if (open) 120 else 150), label = "panelFade")
+                val grow by animateFloatAsState(if (open) 1f else 0f, if (open) spring(0.72f, 420f) else spring(1f, 420f), label = "panel")
+                val fade by animateFloatAsState(if (open) 1f else 0f, tween(if (open) 120 else 140, delayMillis = if (open) 0 else 120), label = "panelFade")
                 val (ox, oy) = VolumeLogic.panelOrigin(place, s.volumeLeft)
                 Box(
                     Modifier

@@ -196,7 +196,7 @@ class VolumeController(
         // Cuando ya ha salido del todo, se ajusta el tamaño que quedara pendiente.
         resizeJob?.cancel()
         resizeJob = scope.launch {
-            delay(300)
+            delay(VolumeMotion.RESIZE_AFTER_HIDE_MS)
             if (!state.visible) sizer.onHidden()?.let(::resize)
         }
     }
