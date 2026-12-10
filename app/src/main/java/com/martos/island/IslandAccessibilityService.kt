@@ -42,6 +42,13 @@ class IslandAccessibilityService : AccessibilityService() {
     private var islandWidthDp by androidx.compose.runtime.mutableFloatStateOf(0f)
     private var islandOpen by mutableStateOf(false)
     private var barState by mutableStateOf(com.martos.statusbar.StatusBarState())
+    /** El panel de Android está bajado: la barra de Martos se aparta para no duplicarse. */
+    private var shadeOpen by mutableStateOf(false)
+    /** Alto de la barra en píxeles y si la ventana está estirada para el panel de Martos. */
+    private var barHeightPx by androidx.compose.runtime.mutableIntStateOf(0)
+    private var barExpanded = false
+    private var panelOpenedAt = 0L
+    private var controls: com.martos.statusbar.SystemControls? = null
     private var touchView: View? = null
     private var owner: OverlayLifecycleOwner? = null
     private var scope: CoroutineScope? = null
@@ -91,6 +98,7 @@ class IslandAccessibilityService : AccessibilityService() {
         val disp = getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
         listOf(params, touchParams, barParams).forEach { com.martos.ui.HighRefresh.apply(it, disp) }
         owner = OverlayLifecycleOwner().also { it.create() }
+        controls = com.martos.statusbar.SystemControls(this)
         addBar()
         addOverlay()
         volume = com.martos.volume.VolumeController(this, wm!!, s, owner!!)
@@ -106,6 +114,7 @@ class IslandAccessibilityService : AccessibilityService() {
                 repo.setFilter(it.enabledKinds, it.blockedPackages)
                 updatePosition()
                 applyVisibility()
+                applyBarTouch()
             }
         }
         s.launch { while (true) { delay(1000); repo.prune() } }
@@ -156,16 +165,30 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
             setContent {
-                androidx.compose.foundation.layout.Box {
-                    // Franja negra que tapa los iconos de la barra de Android: solo se ve la de Martos.
-                    if (settings.barCover) androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier.matchParentSize().then(androidx.compose.ui.Modifier.drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black) }),
-                    )
-                    com.martos.statusbar.StatusBarHost(barState, settings, islandCenterDp, islandWidthDp, islandOpen)
-                }
+                com.martos.statusbar.BarWindow(
+                    barState, settings, islandCenterDp, islandWidthDp, islandOpen, shadeOpen, barHeightPx,
+                    controls ?: com.martos.statusbar.SystemControls(this@IslandAccessibilityService),
+                ) { on -> setBarExpanded(on) }
             }
         }
         runCatching { wm?.addView(b, barParams) }.onSuccess { barView = b }
+    }
+
+    /** El panel de Martos se abre: la ventana de la barra pasa a ocupar toda la pantalla (y vuelve al cerrarse). */
+    private fun setBarExpanded(on: Boolean) {
+        barExpanded = on
+        if (on) panelOpenedAt = System.currentTimeMillis()
+        barParams.height = if (on) WindowManager.LayoutParams.MATCH_PARENT else barHeightPx
+        barView?.let { b -> runCatching { wm?.updateViewLayout(b, barParams) } }
+    }
+
+    /** Con el panel de Martos activado, la barra recoge el deslizamiento hacia abajo (si no, deja pasar los toques). */
+    private fun applyBarTouch() {
+        val on = settings.barPanel && settings.barEnabled
+        com.martos.statusbar.PanelBus.available.value = on && barView != null
+        val old = barParams.flags
+        barParams.flags = if (on) old and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else old or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (old != barParams.flags) barView?.let { b -> runCatching { wm?.updateViewLayout(b, barParams) } }
     }
 
     private fun setFocusable(on: Boolean) {
@@ -194,7 +217,8 @@ class IslandAccessibilityService : AccessibilityService() {
         touchParams.x = params.x
         islandCenterDp = (cx + settings.offsetXDp * density) / density
         // La barra mide lo mismo que la de Android (o lo que baja la cámara, si es más).
-        barParams.height = maxOf(statusBar, cutout?.bottom ?: 0, (24 * density).toInt())
+        barHeightPx = maxOf(statusBar, cutout?.bottom ?: 0, (24 * density).toInt())
+        barParams.height = if (barExpanded) WindowManager.LayoutParams.MATCH_PARENT else barHeightPx
         touchParams.y = params.y
         volume?.update(settings, cy)
         if (apply) {
@@ -238,11 +262,42 @@ class IslandAccessibilityService : AccessibilityService() {
         applyVisibility()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    /**
+     * Solo se miran qué ventanas hay y su tamaño (nunca su contenido): si el panel de Android está bajado,
+     * la barra de Martos se aparta; si se abre otra app con el panel de Martos abierto, se cierra.
+     */
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        event ?: return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED && event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val h = wm?.currentWindowMetrics?.bounds?.height() ?: return
+        val list = runCatching { windows }.getOrNull().orEmpty().map { w ->
+            val r = android.graphics.Rect()
+            w.getBoundsInScreen(r)
+            com.martos.statusbar.Win(w.type, r.height())
+        }
+        val open = com.martos.statusbar.ShadeDetector.shadeOpen(list, h)
+        if (open != shadeOpen) shadeOpen = open
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && barExpanded &&
+            System.currentTimeMillis() - panelOpenedAt > 500
+        ) {
+            val pkg = event.packageName?.toString()
+            val cls = event.className?.toString().orEmpty()
+            val otherApp = pkg != null && pkg != "com.android.systemui" && (pkg != packageName || cls.endsWith("Activity"))
+            if (otherApp) com.martos.statusbar.PanelBus.events.tryEmit(com.martos.statusbar.PanelEvent.Close)
+        }
+    }
 
-    /** Las teclas de volumen: si la barra propia está activada se la queda; si no, sigue al sistema. */
-    override fun onKeyEvent(event: android.view.KeyEvent): Boolean =
-        runCatching { volume?.onKey(event) ?: false }.getOrDefault(false)
+    /**
+     * Atrás con el panel de Martos abierto lo cierra. Las teclas de volumen: si la barra propia
+     * está activada se la queda; si no, sigue al sistema.
+     */
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (barExpanded && event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) com.martos.statusbar.PanelBus.events.tryEmit(com.martos.statusbar.PanelEvent.Close)
+            return true
+        }
+        return runCatching { volume?.onKey(event) ?: false }.getOrDefault(false)
+    }
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
@@ -257,6 +312,10 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private fun tearDown() {
         if (instance?.get() === this) instance = null
+        com.martos.statusbar.PanelBus.available.value = false
+        com.martos.statusbar.PanelBus.open.value = false
+        barExpanded = false
+        controls?.release(); controls = null
         IslandDiagnostics.update { IslandDiagnostics() }
         sources.forEach { runCatching { it.stop() } }
         sources.clear()

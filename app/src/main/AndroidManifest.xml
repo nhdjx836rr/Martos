@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Widget del tiempo: pedir la previsión a Open-Meteo con la ubicación aproximada (nada más). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Panel de Martos: saber si el wifi está encendido y mover el brillo (el usuario lo permite). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Widget de tiempo de pantalla: el usuario lo activa en "Acceso a datos de uso". -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />

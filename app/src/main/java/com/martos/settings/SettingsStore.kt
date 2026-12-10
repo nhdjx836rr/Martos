@@ -82,6 +82,7 @@ class SettingsStore(context: Context) {
         val homeCardStyle = stringPreferencesKey("home_card_style")
         val homeRenames = stringPreferencesKey("home_renames")
         val barCover = booleanPreferencesKey("bar_cover")
+        val barPanel = booleanPreferencesKey("bar_panel")
         val barSeconds = booleanPreferencesKey("bar_seconds")
         val barDate = booleanPreferencesKey("bar_date")
         val barBatteryPercent = booleanPreferencesKey("bar_battery_percent")
@@ -148,6 +149,7 @@ class SettingsStore(context: Context) {
             homeCardStyle = this[K.homeCardStyle]?.let { n -> HomeDockStyle.entries.firstOrNull { it.name == n } } ?: d.homeCardStyle,
             homeRenames = this[K.homeRenames] ?: d.homeRenames,
             barCover = this[K.barCover] ?: d.barCover,
+            barPanel = this[K.barPanel] ?: d.barPanel,
             barSeconds = this[K.barSeconds] ?: d.barSeconds,
             barDate = this[K.barDate] ?: d.barDate,
             barBatteryPercent = this[K.barBatteryPercent] ?: d.barBatteryPercent,
@@ -186,6 +188,7 @@ class SettingsStore(context: Context) {
         s.homeLayout?.let { this[K.homeLayout] = it } ?: remove(K.homeLayout)
         this[K.homeIconStyle] = s.homeIconStyle.name; this[K.homeMotion] = s.homeMotion.name
         this[K.homeCardStyle] = s.homeCardStyle.name; this[K.homeRenames] = s.homeRenames; this[K.barCover] = s.barCover
+        this[K.barPanel] = s.barPanel
         this[K.barSeconds] = s.barSeconds
         this[K.barDate] = s.barDate
         this[K.barBatteryPercent] = s.barBatteryPercent

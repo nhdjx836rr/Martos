@@ -31,6 +31,8 @@ class IslandNotificationListener : NotificationListenerService() {
         scope.launch { SettingsStore(this@IslandNotificationListener).settings.collect { blocked = it.blockedPackages; hideHeadsUp = it.hideHeadsUp } }
         media = MediaSource(this).also { it.start() }
         runCatching { activeNotifications }.getOrNull()?.forEach { handle(it, fromSweep = true) }
+        com.martos.statusbar.NotifCenter.clearAll = { runCatching { cancelAllNotifications() }; publishCenter() }
+        publishCenter()
     }
 
     override fun onListenerDisconnected() {
@@ -38,6 +40,8 @@ class IslandNotificationListener : NotificationListenerService() {
         // Sin acceso ya no sabremos cuándo terminan: no dejamos nada colgado en la isla.
         index.clear().forEach { repo.remove(it) }
         com.martos.statusbar.StatusBarRepository.clearIcons()
+        com.martos.statusbar.NotifCenter.cards.value = emptyList()
+        com.martos.statusbar.NotifCenter.clearAll = null
         seen.clear()
         scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
     }
@@ -48,10 +52,53 @@ class IslandNotificationListener : NotificationListenerService() {
         super.onDestroy()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, fromSweep = false)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        handle(sbn, fromSweep = false)
+        publishCenter()
+    }
+
+    private val appNames = HashMap<String, String>()
+
+    /** Lista para el panel de Martos: los avisos visibles, los más nuevos arriba (sin resúmenes ni música). */
+    private fun publishCenter() {
+        val list = runCatching { activeNotifications }.getOrNull().orEmpty()
+            .filter { sbn ->
+                val n = sbn.notification
+                sbn.packageName != packageName && n != null &&
+                    n.flags and Notification.FLAG_GROUP_SUMMARY == 0 &&
+                    !n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) &&
+                    importanceOf(sbn.key) >= android.app.NotificationManager.IMPORTANCE_LOW
+            }
+            .sortedByDescending { it.postTime }
+            .take(40)
+            .map { sbn ->
+                val n = sbn.notification
+                val e = n.extras
+                val app = appNames.getOrPut(sbn.packageName) {
+                    runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, PackageManager.ApplicationInfoFlags.of(0))).toString() }
+                        .getOrDefault(sbn.packageName)
+                }
+                val key = sbn.key
+                com.martos.statusbar.NotifCard(
+                    key = key, pkg = sbn.packageName, app = app,
+                    title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+                    text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString(),
+                    time = sbn.postTime, icon = iconOf(sbn.packageName), clearable = sbn.isClearable,
+                    open = n.contentIntent?.let { pi ->
+                        {
+                            send(pi)
+                            if (n.flags and Notification.FLAG_AUTO_CANCEL != 0) runCatching { cancelNotification(key) }
+                        }
+                    },
+                    dismiss = { dismiss(key); publishCenter() },
+                )
+            }
+        com.martos.statusbar.NotifCenter.cards.value = list
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) {
         com.martos.statusbar.StatusBarRepository.removeIcon(sbn.key)
+        publishCenter()
         // Lo pospuso Martos para que no salga la ventanita: no lo ha borrado nadie, la isla sigue igual.
         if (snooze.isOurRemoval(sbn.key, reason)) return
         seen.remove(sbn.key)

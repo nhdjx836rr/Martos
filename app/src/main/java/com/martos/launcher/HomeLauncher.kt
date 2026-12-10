@@ -280,19 +280,29 @@ private fun HomeContent(
                         onDragStart = { tracker.resetTracking(); total = 0f },
                         onVerticalDrag = { change, dy ->
                             tracker.addPosition(change.uptimeMillis, change.position)
+                            val before = total
                             total += dy
-                            // El cajón sigue al dedo al subir.
+                            // El cajón sigue al dedo al subir; al bajar, el panel de Martos sigue al dedo.
                             if (total < 0f) scope.launch { drawer.snapTo((-total / follow).coerceIn(0f, 1f)) }
+                            if (com.martos.statusbar.PanelBus.available.value && (total > 0f || before > 0f)) {
+                                com.martos.statusbar.PanelBus.events.tryEmit(com.martos.statusbar.PanelEvent.Drag(total.coerceAtLeast(0f) - before.coerceAtLeast(0f)))
+                            }
                         },
                         onDragEnd = {
                             val v = tracker.calculateVelocity().y / d
-                            when (HomeGesture.classify(total / d, v)) {
+                            if (com.martos.statusbar.PanelBus.available.value && total > 0f) {
+                                closeDrawer()
+                                com.martos.statusbar.PanelBus.events.tryEmit(com.martos.statusbar.PanelEvent.Release(v))
+                            } else when (HomeGesture.classify(total / d, v)) {
                                 HomeGesture.DRAWER -> openDrawer()
                                 HomeGesture.NOTIFICATIONS -> { closeDrawer(); onNotifications() }
                                 HomeGesture.NONE -> closeDrawer()
                             }
                         },
-                        onDragCancel = { closeDrawer() },
+                        onDragCancel = {
+                            closeDrawer()
+                            if (com.martos.statusbar.PanelBus.available.value && total > 0f) com.martos.statusbar.PanelBus.events.tryEmit(com.martos.statusbar.PanelEvent.Release(0f))
+                        },
                     )
                 }
                 .pointerInput(Unit) {

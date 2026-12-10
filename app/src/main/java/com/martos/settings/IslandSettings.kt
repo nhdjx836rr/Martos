@@ -103,6 +103,8 @@ data class IslandSettings(
     val homeRenames: String = "",
     /** Pinta una franja negra detrás de la barra de Martos que tapa los iconos de la barra de Android. */
     val barCover: Boolean = true,
+    /** Deslizar hacia abajo desde la barra abre el panel de Martos (no el de Android). */
+    val barPanel: Boolean = true,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),

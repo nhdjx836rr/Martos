@@ -1,6 +1,18 @@
 package com.martos.statusbar
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -116,8 +128,10 @@ fun StatusBarHost(
         val rightRoom = StatusBarLayout.available(screenW, pad, l, r, leftSide = false)
 
         val pillSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
-        val leftPill by animateFloatAsState(if (s.barPills) StatusBarLayout.pillWidth(leftRoom) else leftRoom, pillSpring, label = "pillL")
-        val rightPill by animateFloatAsState(if (s.barPills) StatusBarLayout.pillWidth(rightRoom) else rightRoom, pillSpring, label = "pillR")
+        // Las dos píldoras miden lo mismo: la barra queda simétrica a los lados de la isla.
+        val same = minOf(StatusBarLayout.pillWidth(leftRoom), StatusBarLayout.pillWidth(rightRoom))
+        val leftPill by animateFloatAsState(if (s.barPills) same else leftRoom, pillSpring, label = "pillL")
+        val rightPill by animateFloatAsState(if (s.barPills) same else rightRoom, pillSpring, label = "pillR")
         val inner = if (s.barPills) 12f else 0f
         val pillH = if (s.barPills) min(s.heightDp.dp, maxHeight - 2.dp) else maxHeight
 
@@ -125,7 +139,7 @@ fun StatusBarHost(
         val showPct = s.barBatteryPercent
         val items = buildList {
             if (state.battery != null) add(Slot.BATTERY to batteryWidth(ic, showPct))
-            if (s.barWifi && state.wifiLevel != null) add(Slot.WIFI to ic * 1.3f)
+            if (s.barWifi && state.wifiLevel != null) add(Slot.WIFI to ic * 1.35f)
             if (s.barCell && state.cellLevel != null) add(Slot.CELL to ic * 1.15f)
             if (s.barRinger && state.ringer != Ringer.SOUND) add(Slot.RINGER to ic)
         }
@@ -133,8 +147,9 @@ fun StatusBarHost(
         val keepR = StatusBarLayout.keepFitting(items.map { it.second }, gap, rightPill - 2 * inner)
         val shown = items.take(keepR).map { it.first }.toSet()
 
-        val icons = if (s.barNotifIcons) StatusBarFormat.visibleIcons(state.notifIcons, s.barMaxNotifIcons) else emptyList()
-        val keepL = StatusBarLayout.keepFitting(List(icons.size) { ic }, 5f, leftPill - 2 * inner - clockW - 8f)
+        // Avisos: un contador redondo (más limpio que la fila de iconos de cada app).
+        val notifCount = if (s.barNotifIcons) state.notifIcons.size else 0
+        val keepL = StatusBarLayout.keepFitting(if (notifCount > 0) listOf(ic) else emptyList(), 5f, leftPill - 2 * inner - clockW - 8f)
         val clockFits = clockW <= leftPill - 2 * inner + 0.5f || clockW == 0f
 
         // Fundirse en la isla: corre hacia ella, se estrecha desde el lado de fuera y se apaga al final.
@@ -150,40 +165,39 @@ fun StatusBarHost(
         fun Modifier.pill(widthDp: Float) =
             if (s.barPills) this.width(widthDp.coerceAtLeast(0f).dp).height(pillH).clip(CircleShape).background(barColor) else this
 
-        // Izquierda: hora (y fecha) + iconos de avisos.
+        // Izquierda: hora (y fecha) + contador de avisos, centrados en su píldora.
+        val inPill = if (s.barPills) Alignment.Center else Alignment.CenterStart
         if (!s.barPills || leftPill >= 1f) Box(
             Modifier.align(Alignment.CenterStart).padding(start = pad.dp).merge(towardRight = true, leftPill).pill(leftPill),
-            contentAlignment = Alignment.CenterStart,
+            contentAlignment = inPill,
         ) {
             Row(
-                Modifier.padding(horizontal = inner.dp).wrapContentWidth(Alignment.Start, unbounded = true)
+                Modifier.padding(horizontal = inner.dp).wrapContentWidth(if (s.barPills) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)
                     .graphicsLayer { alpha = contentA * (if (clockFits) 1f else 0f) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val clock = StatusBarFormat.time(now, is24h, s.barSeconds) + if (s.barDate) " · " + StatusBarFormat.date(now) else ""
                 Text(
                     clock, Modifier.onSizeChanged { clockW = it.width / density },
-                    color = tint, fontSize = (s.barTextSp + 2).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                    color = tint, fontSize = (s.barTextSp + 2).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                     letterSpacing = (-0.3).sp,
                 )
-                if (keepL > 0) Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    icons.take(keepL).forEach { n -> key(n.key) { NotifDot(n, tint, ic.dp) } }
-                }
+                Appear(keepL > 0) { NotifCount(notifCount, tint, ic, Modifier.padding(start = 7.dp)) }
             }
         }
 
-        // Derecha: sonido, cobertura, wifi y batería.
+        // Derecha: sonido, cobertura, wifi y batería, centrados en su píldora.
         if (!s.barPills || rightPill >= 1f) Box(
             Modifier.align(Alignment.CenterEnd).padding(end = pad.dp).merge(towardRight = false, rightPill).pill(rightPill),
-            contentAlignment = Alignment.CenterEnd,
+            contentAlignment = if (s.barPills) Alignment.Center else Alignment.CenterEnd,
         ) {
             Row(
-                Modifier.padding(horizontal = inner.dp).wrapContentWidth(Alignment.End, unbounded = true).graphicsLayer { alpha = contentA },
+                Modifier.padding(horizontal = inner.dp).wrapContentWidth(if (s.barPills) Alignment.CenterHorizontally else Alignment.End, unbounded = true).graphicsLayer { alpha = contentA },
                 horizontalArrangement = Arrangement.spacedBy(gap.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Appear(Slot.RINGER in shown) {
-                    Icon(if (state.ringer == Ringer.SILENT) IslandIcons.SilentBold else IslandIcons.VibrateBold, null, Modifier.size(ic.dp), tint = tint)
+                    Canvas(Modifier.size(ic.dp)) { with(Glyphs) { if (state.ringer == Ringer.SILENT) bell(tint, slashed = true) else vibrate(tint) } }
                 }
                 Appear(Slot.CELL in shown) { CellBars(state.cellLevel ?: 0, tint, ic) }
                 Appear(Slot.WIFI in shown) { WifiFan(state.wifiLevel ?: 0, tint, ic) }
@@ -195,24 +209,29 @@ fun StatusBarHost(
 
 private enum class Slot { BATTERY, WIFI, CELL, RINGER }
 
-private fun batteryWidth(ic: Float, showPct: Boolean) = if (showPct) ic * 1.9f else ic * 1.6f
+private fun batteryWidth(ic: Float, showPct: Boolean) = if (showPct) ic * 2f else ic * 1.75f
 
 /** Cada icono entra con un pequeño rebote y sale encogiéndose. */
 @Composable
 private fun RowScope.Appear(visible: Boolean, content: @Composable () -> Unit) =
     AnimatedVisibility(visible, enter = scaleIn(Pop, initialScale = 0.3f) + fadeIn(tween(160)), exit = scaleOut(tween(160), targetScale = 0.3f) + fadeOut(tween(140))) { content() }
 
-/** Icono de la app del aviso, que aparece con un "pop". */
+/** Contador de avisos: círculo con el número, que rueda al cambiar. */
 @Composable
-private fun NotifDot(n: NotifIcon, tint: Color, size: Dp) {
-    val pop = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, Pop) }
-    val bmp = n.icon as? android.graphics.Bitmap ?: return
-    Image(
-        bmp.asImageBitmap(), null,
-        Modifier.size(size).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) },
-        colorFilter = ColorFilter.tint(tint),
-    )
+private fun NotifCount(count: Int, tint: Color, ic: Float, modifier: Modifier = Modifier) {
+    val onTint = if (0.299f * tint.red + 0.587f * tint.green + 0.114f * tint.blue > 0.5f) Color.Black else Color.White
+    Box(modifier.size(ic.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
+        AnimatedContent(
+            count.coerceAtMost(99),
+            transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
+            label = "avisos",
+        ) { n ->
+            Text(
+                "$n", color = onTint, fontSize = (ic * if (n > 9) 0.5f else 0.62f).sp, fontWeight = FontWeight.Black,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false), lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)),
+            )
+        }
+    }
 }
 
 /** Cobertura: cuatro barras redondeadas que suben; cada una crece con un muelle al cambiar la señal. */
@@ -235,32 +254,16 @@ fun CellBars(level: Int, tint: Color, ic: Float) {
     }
 }
 
-/** Wifi: abanico de tres arcos gordos y un punto en cuña; los arcos se encienden por orden. */
+/** Wifi estilo iOS: cuña y dos bandas gordas que se encienden por orden. */
 @Composable
 fun WifiFan(level: Int, tint: Color, ic: Float) {
-    val lit = animateFloatAsState(level.coerceIn(0, 4).toFloat(), spring(dampingRatio = 0.7f, stiffness = 220f), label = "wifi").value
-    Canvas(Modifier.size((ic * 1.3f).dp, ic.dp)) {
-        // El abanico abre 90°: su ancho es 1,41 veces el radio, así que se limita para no salirse de su hueco.
-        val rMax = minOf(size.width / 1.42f, size.height * 0.95f)
-        val c = Offset(size.width / 2, size.height * 0.5f + rMax * 0.5f)
-        val t = rMax * 0.15f
-        fun colorFor(step: Int) = tint.copy(alpha = 0.28f + 0.72f * (lit - step + 1).coerceIn(0f, 1f))
-        // Punto: cuña rellena; luego tres arcos gordos con puntas redondas.
-        val r0 = rMax * 0.3f
-        drawArc(colorFor(1), 225f, 90f, useCenter = true, topLeft = Offset(c.x - r0, c.y - r0), size = Size(r0 * 2, r0 * 2))
-        listOf(0.52f, 0.73f, 0.93f).forEachIndexed { i, k ->
-            val rr = rMax * k
-            drawArc(
-                colorFor(i + 2), 229f, 82f, useCenter = false,
-                topLeft = Offset(c.x - rr, c.y - rr), size = Size(rr * 2, rr * 2), style = Stroke(t, cap = StrokeCap.Round),
-            )
-        }
-    }
+    val lit = animateFloatAsState(level.coerceIn(0, 4) * 0.75f, spring(dampingRatio = 0.7f, stiffness = 220f), label = "wifi").value
+    Canvas(Modifier.size((ic * 1.35f).dp, ic.dp)) { with(Glyphs) { wifi(lit, tint) } }
 }
 
 /**
- * Batería: contorno fino, relleno que se llena con un muelle y punta. Con su personalidad:
- * verde y con rayo cargando, roja con poca batería, y el número dentro si se quiere.
+ * Batería estilo iOS: cuerpo relleno tenue, nivel que se llena con un muelle y el número centrado de verdad
+ * (oscuro sobre lo lleno, claro sobre lo vacío). Verde con rayo cargando y roja con poca batería.
  */
 @Composable
 fun BatteryGlyph(percent: Int, charging: Boolean, showPercent: Boolean, tint: Color, ic: Float) {
@@ -270,36 +273,41 @@ fun BatteryGlyph(percent: Int, charging: Boolean, showPercent: Boolean, tint: Co
         percent <= 15 -> LowRed
         else -> tint
     }
+    val onFill = if (0.299f * fill.red + 0.587f * fill.green + 0.114f * fill.blue > 0.5f) Color.Black else Color.White
+    val measurer = rememberTextMeasurer()
     val w = batteryWidth(ic, showPercent)
-    Box(Modifier.size(w.dp, ic.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(w.dp, ic.dp)) {
-            val h = size.height * 0.72f
-            val top = (size.height - h) / 2
-            val capW = size.width * 0.06f
-            val bodyW = size.width - capW - 1.5.dp.toPx()
-            val r = CornerRadius(h * 0.32f)
-            val stroke = 1.2.dp.toPx()
-            drawRoundRect(tint.copy(alpha = 0.4f), Offset(stroke / 2, top + stroke / 2), Size(bodyW - stroke, h - stroke), r, style = Stroke(stroke))
-            val inset = 2.2.dp.toPx()
-            val innerW = (bodyW - 2 * inset) * fillTo
-            if (innerW > 0.5f) drawRoundRect(fill, Offset(inset, top + inset), Size(innerW, h - 2 * inset), CornerRadius((h - 2 * inset) * 0.3f))
-            drawRoundRect(tint.copy(alpha = 0.4f), Offset(bodyW + 1.5.dp.toPx(), top + h * 0.32f), Size(capW, h * 0.36f), CornerRadius(capW))
-            if (charging && !showPercent) {
-                // Rayo en el centro, recortado en negro para que se lea sobre el verde.
-                val cx = bodyW / 2; val cy = size.height / 2; val k = h * 0.36f
-                val bolt = Path().apply {
-                    moveTo(cx + k * 0.15f, cy - k); lineTo(cx - k * 0.45f, cy + k * 0.12f); lineTo(cx - k * 0.02f, cy + k * 0.12f)
-                    lineTo(cx - k * 0.15f, cy + k); lineTo(cx + k * 0.45f, cy - k * 0.12f); lineTo(cx + k * 0.02f, cy - k * 0.12f); close()
-                }
-                drawPath(bolt, Color.Black)
+    Canvas(Modifier.size(w.dp, ic.dp)) {
+        val h = size.height * 0.8f
+        val top = (size.height - h) / 2
+        val capW = size.width * 0.06f
+        val gap = size.width * 0.03f
+        val bodyW = size.width - capW - gap
+        val body = Path().apply { addRoundRect(RoundRect(0f, top, bodyW, top + h, CornerRadius(h * 0.34f))) }
+        drawPath(body, tint.copy(alpha = 0.35f))
+        val fillEnd = bodyW * fillTo
+        clipPath(body) { drawRect(fill, Offset(0f, top), Size(fillEnd, h)) }
+        drawRoundRect(tint.copy(alpha = 0.4f), Offset(bodyW + gap, top + h * 0.3f), Size(capW, h * 0.4f), CornerRadius(capW * 0.6f))
+        if (showPercent) {
+            val layout = measurer.measure(
+                "$percent",
+                TextStyle(
+                    fontSize = (h * 0.72f).toSp(), fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                ),
+            )
+            val boltW = if (charging) h * 0.42f else 0f
+            val total = layout.size.width + boltW
+            val x0 = (bodyW - total) / 2
+            val y0 = top + (h - layout.size.height) / 2
+            fun group(c: Color) {
+                drawText(layout, color = c, topLeft = Offset(x0, y0))
+                if (charging) with(Glyphs) { bolt(Offset(x0 + layout.size.width + boltW * 0.55f, top + h / 2), h * 0.62f, c) }
             }
+            clipRect(right = fillEnd) { group(onFill) }
+            clipRect(left = fillEnd) { group(tint) }
+        } else if (charging) {
+            with(Glyphs) { bolt(Offset(bodyW / 2, top + h / 2), h * 0.7f, onFill) }
         }
-        if (showPercent) Text(
-            "$percent",
-            Modifier.padding(end = (ic * 0.12f).dp),
-            // Sobre la parte llena va en negro para que se lea; sobre el hueco, en el color de los iconos.
-            color = if (fillTo >= 0.5f) (if (0.299f * fill.red + 0.587f * fill.green + 0.114f * fill.blue > 0.5f) Color.Black else Color.White) else tint,
-            fontSize = (ic * 0.6f).sp, fontWeight = FontWeight.Black, maxLines = 1, letterSpacing = (-0.4).sp,
-        )
     }
 }
