@@ -1,5 +1,9 @@
 package com.martos.launcher
 
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
@@ -99,7 +103,7 @@ fun WidgetView(w: HomeItem.Widget, s: IslandSettings, repo: LauncherRepository, 
             WidgetKind.SCREEN_TIME -> ScreenTimeWidget(w, s, repo, apps, accent)
             WidgetKind.BATTERY -> BatteryWidget(w, accent)
             WidgetKind.MUSIC -> MusicWidget(w, accent)
-            WidgetKind.CALENDAR -> CalendarWidget(accent)
+            WidgetKind.CALENDAR -> CalendarWidget(w, accent)
         }
     }
 }
@@ -140,10 +144,11 @@ private fun ClockWidget(s: IslandSettings, accent: Color) {
         val withDate = maxHeight > 74.dp
         val fsDp = min(maxWidth.value / 2.75f, maxHeight.value * if (withDate) 0.6f else 0.84f)
         val timeStyle = TextStyle(
+            fontFamily = Sora,
             color = Color.White, shadow = TextShadow, fontSize = (fsDp / fontScale).sp,
-            fontWeight = if (bold) FontWeight.Black else FontWeight.Light, letterSpacing = (-fsDp * 0.03f / fontScale).sp,
+            fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Light, letterSpacing = (-fsDp * 0.03f / fontScale).sp,
         )
-        val dateStyle = TextStyle(color = accent, fontSize = (min(17f, fsDp * 0.22f + 6f) / fontScale).sp, fontWeight = FontWeight.SemiBold, shadow = TextShadow)
+        val dateStyle = TextStyle(fontFamily = Sora, color = accent, fontSize = (min(17f, fsDp * 0.22f + 6f) / fontScale).sp, fontWeight = FontWeight.SemiBold, shadow = TextShadow)
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
@@ -177,7 +182,7 @@ private fun WeatherWidget(w: HomeItem.Widget, accent: Color) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(wx.city ?: "Tu zona", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    RollingText("${wx.temp}°", TextStyle(color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Light))
+                    RollingText("${wx.temp}°", TextStyle(color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Light, fontFamily = Sora))
                 }
                 SkyIcon(wx.sky, wx.isDay, Modifier.size(if (wide) 46.dp else 34.dp))
             }
@@ -290,7 +295,7 @@ private fun ScreenTimeWidget(w: HomeItem.Widget, s: IslandSettings, repo: Launch
             Text(if (!allowed) "Toca para permitir" else "Calculando…", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             return@Column
         }
-        RollingText(ScreenTime.format(u.totalMs), TextStyle(color = Color.White, fontSize = if (w.cols >= 4) 30.sp else 24.sp, fontWeight = FontWeight.SemiBold))
+        RollingText(ScreenTime.format(u.totalMs), TextStyle(fontFamily = Sora, color = Color.White, fontSize = if (w.cols >= 4) 30.sp else 24.sp, fontWeight = FontWeight.SemiBold))
         Spacer(Modifier.height(8.dp))
         // Barra repartida entre las 3 apps más usadas: cada trozo crece con un muelle.
         val shades = listOf(accent, accent.copy(alpha = 0.65f), accent.copy(alpha = 0.4f))
@@ -378,7 +383,7 @@ private fun BatteryWidget(w: HomeItem.Widget, accent: Color) {
                 }
                 drawPath(p, Color(0xFF4ADE80))
             }
-            RollingText("$level%", TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold))
+            RollingText("$level%", TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Sora))
         }
     }
 }
@@ -443,30 +448,67 @@ fun ControlGlyph(icon: ActionIcon, modifier: Modifier) = Canvas(modifier) {
 // ---------- Calendario ----------
 
 @Composable
-private fun CalendarWidget(accent: Color) {
+private fun CalendarWidget(w: HomeItem.Widget, accent: Color) {
+    val ctx = LocalContext.current
     val now = rememberMinute()
     val cal = Calendar.getInstance().apply { timeInMillis = now }
     val today = cal.get(Calendar.DAY_OF_MONTH)
-    val month = SimpleDateFormat("MMMM", ES).format(Date(now)).uppercase(ES)
+    val weekday = SimpleDateFormat("EEEE", ES).format(Date(now)).uppercase(ES)
+    val month = SimpleDateFormat("MMMM", ES).format(Date(now)).replaceFirstChar { it.uppercase() }
+    if (w.cols <= 2 && w.rows <= 2) {
+        // Pequeño: el día de hoy en grande, como en el iPhone.
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Text(weekday, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, fontFamily = Sora, maxLines = 1)
+            Text(
+                "$today", color = Color.White, fontSize = 58.sp, fontWeight = FontWeight.Light, fontFamily = Sora,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)), letterSpacing = (-2).sp,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(month, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Sora)
+        }
+        return
+    }
+    // Grande: el mes entero. Las cifras se centran por su caja real y el círculo de hoy queda justo detrás.
     val first = (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
     val offset = (first.get(Calendar.DAY_OF_WEEK) + 5) % 7 // la semana empieza el lunes
     val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-    BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
-        val rows = (offset + days + 6) / 7
-        val cell = min(maxWidth.value / 7f, (maxHeight.value - 34f) / (rows + 1))
-        val fs = (cell * 0.5f).coerceIn(8f, 14f)
-        Column {
-            Text(month, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Row { listOf("L", "M", "X", "J", "V", "S", "D").forEach { Box(Modifier.size(cell.dp), contentAlignment = Alignment.Center) { Text(it, color = Color.White.copy(alpha = 0.5f), fontSize = fs.sp, fontWeight = FontWeight.SemiBold) } } }
-            for (r in 0 until rows) Row {
-                for (c in 0 until 7) {
-                    val d = r * 7 + c - offset + 1
-                    Box(Modifier.size(cell.dp), contentAlignment = Alignment.Center) {
-                        if (d == today) Box(Modifier.size((cell * 0.9f).dp).clip(CircleShape).background(accent))
-                        if (d in 1..days) Text("$d", color = if (d == today) Color.Black else Color.White, fontSize = fs.sp, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
-                    }
-                }
+    val rows = (offset + days + 6) / 7
+    val sora = remember { androidx.core.content.res.ResourcesCompat.getFont(ctx, com.martos.R.font.sora) }
+    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = sora; textAlign = android.graphics.Paint.Align.CENTER } }
+    val accentArgb = accent.toArgb()
+    val onAccent = if (accent.luminance() > 0.5f) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(month, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Sora)
+            Spacer(Modifier.width(8.dp))
+            Text(weekday.lowercase(ES), color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = Sora, modifier = Modifier.padding(bottom = 1.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(1f)) {
+            val cw = size.width / 7f
+            val ch = size.height / (rows + 1)
+            val r = min(cw, ch) * 0.46f
+            val fs = min(cw, ch) * 0.46f
+            val bounds = android.graphics.Rect()
+            val nc = drawContext.canvas.nativeCanvas
+            fun text(t: String, cx: Float, cy: Float, color: Int, weight: Int) {
+                paint.textSize = fs
+                paint.color = color
+                paint.fontVariationSettings = "'wght' $weight"
+                paint.getTextBounds("0", 0, 1, bounds) // misma altura para todas las cifras
+                nc.drawText(t, cx, cy - bounds.exactCenterY(), paint)
+            }
+            listOf("L", "M", "X", "J", "V", "S", "D").forEachIndexed { i, l ->
+                text(l, cw * (i + 0.5f), ch * 0.5f, android.graphics.Color.argb(130, 255, 255, 255), 600)
+            }
+            for (d in 1..days) {
+                val idx = d - 1 + offset
+                val cx = cw * (idx % 7 + 0.5f)
+                val cy = ch * (idx / 7 + 1.5f)
+                if (d == today) {
+                    drawCircle(Color(accentArgb), r, Offset(cx, cy))
+                    text("$d", cx, cy, onAccent, 700)
+                } else text("$d", cx, cy, android.graphics.Color.WHITE, 500)
             }
         }
     }

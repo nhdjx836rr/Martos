@@ -2,7 +2,9 @@
 
 Hecho en v0.1.69: barra de arriba (iconos, simetría, no duplicarse) y panel propio de Martos.
 
-Pendiente, en el orden que se habló:
+Hecho en v0.1.70: todo lo de abajo salvo widgets aún más editables (pendiente seguir puliendo con lo que diga el usuario).
+
+Lista original:
 - Cajón de apps: que suba desde abajo con rebote; cerrar al tirar hacia abajo tras hacer scroll rápido; más moderno.
 - Personalizar con imágenes en vez de nombres (forma, estilo, tamaño; estilos de reloj con vista previa y borde blanco).
 - Bug: cambiar forma/estilo de icono no se aplica al momento (hay que quitar y volver a poner).

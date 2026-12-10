@@ -1,5 +1,8 @@
 package com.martos.statusbar
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInVertically
@@ -138,18 +141,18 @@ fun StatusBarHost(
         // Iconos de la derecha por importancia: batería, wifi, cobertura, sonido. Se quitan los últimos si no caben.
         val showPct = s.barBatteryPercent
         val items = buildList {
-            if (state.battery != null) add(Slot.BATTERY to batteryWidth(ic, showPct))
-            if (s.barWifi && state.wifiLevel != null) add(Slot.WIFI to ic * 1.35f)
-            if (s.barCell && state.cellLevel != null) add(Slot.CELL to ic * 1.15f)
-            if (s.barRinger && state.ringer != Ringer.SOUND) add(Slot.RINGER to ic)
+            if (state.battery != null) add(Slot.BATTERY to batteryWidth(ic, showPct, state.charging))
+            if (s.barWifi && state.wifiLevel != null) add(Slot.WIFI to ic * Glyphs.WIFI_W)
+            if (s.barCell && state.cellLevel != null) add(Slot.CELL to ic * Glyphs.CELL_W)
+            if (s.barRinger && state.ringer != Ringer.SOUND) add(Slot.RINGER to ic * if (state.ringer == Ringer.SILENT) Glyphs.BELL_W else Glyphs.VIBRATE_W)
         }
         val gap = 6f
         val keepR = StatusBarLayout.keepFitting(items.map { it.second }, gap, rightPill - 2 * inner)
         val shown = items.take(keepR).map { it.first }.toSet()
 
-        // Avisos: un contador redondo (más limpio que la fila de iconos de cada app).
-        val notifCount = if (s.barNotifIcons) state.notifIcons.size else 0
-        val keepL = StatusBarLayout.keepFitting(if (notifCount > 0) listOf(ic) else emptyList(), 5f, leftPill - 2 * inner - clockW - 8f)
+        // Avisos: el icono de cada app (hasta tres, montados uno sobre otro), el más reciente delante.
+        val notifApps = if (s.barNotifIcons) state.notifIcons.sortedByDescending { it.postedAt }.distinctBy { it.pkg }.take(3) else emptyList()
+        val keepL = StatusBarLayout.keepFitting(if (notifApps.isNotEmpty()) listOf(notifAppsWidth(notifApps.size, ic)) else emptyList(), 5f, leftPill - 2 * inner - clockW - 8f)
         val clockFits = clockW <= leftPill - 2 * inner + 0.5f || clockW == 0f
 
         // Fundirse en la isla: corre hacia ella, se estrecha desde el lado de fuera y se apaga al final.
@@ -179,10 +182,10 @@ fun StatusBarHost(
                 val clock = StatusBarFormat.time(now, is24h, s.barSeconds) + if (s.barDate) " · " + StatusBarFormat.date(now) else ""
                 Text(
                     clock, Modifier.onSizeChanged { clockW = it.width / density },
-                    color = tint, fontSize = (s.barTextSp + 2).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    color = tint, fontSize = (s.barTextSp + 2).sp, fontWeight = FontWeight.Bold, fontFamily = com.martos.launcher.Sora, maxLines = 1, softWrap = false,
                     letterSpacing = (-0.3).sp,
                 )
-                Appear(keepL > 0) { NotifCount(notifCount, tint, ic, Modifier.padding(start = 7.dp)) }
+                Appear(keepL > 0) { NotifApps(notifApps, barColor, ic, Modifier.padding(start = 7.dp)) }
             }
         }
 
@@ -197,7 +200,11 @@ fun StatusBarHost(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Appear(Slot.RINGER in shown) {
-                    Canvas(Modifier.size(ic.dp)) { with(Glyphs) { if (state.ringer == Ringer.SILENT) bell(tint, slashed = true) else vibrate(tint) } }
+                    val silent = state.ringer == Ringer.SILENT
+                    Canvas(
+                        Modifier.size(((if (silent) Glyphs.BELL_W else Glyphs.VIBRATE_W) * ic).dp, ic.dp)
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen },
+                    ) { with(Glyphs) { if (silent) bell(tint, slashed = true) else vibrate(tint) } }
                 }
                 Appear(Slot.CELL in shown) { CellBars(state.cellLevel ?: 0, tint, ic) }
                 Appear(Slot.WIFI in shown) { WifiFan(state.wifiLevel ?: 0, tint, ic) }
@@ -209,27 +216,36 @@ fun StatusBarHost(
 
 private enum class Slot { BATTERY, WIFI, CELL, RINGER }
 
-private fun batteryWidth(ic: Float, showPct: Boolean) = if (showPct) ic * 2f else ic * 1.75f
+private fun batteryWidth(ic: Float, @Suppress("UNUSED_PARAMETER") showPct: Boolean, charging: Boolean = false): Float {
+    val hb = ic * BAT_H
+    return hb * (2.1f + 0.08f + 0.11f) + if (charging) hb * (0.22f + 0.53f) else 0f
+}
 
 /** Cada icono entra con un pequeño rebote y sale encogiéndose. */
 @Composable
 private fun RowScope.Appear(visible: Boolean, content: @Composable () -> Unit) =
     AnimatedVisibility(visible, enter = scaleIn(Pop, initialScale = 0.3f) + fadeIn(tween(160)), exit = scaleOut(tween(160), targetScale = 0.3f) + fadeOut(tween(140))) { content() }
 
-/** Contador de avisos: círculo con el número, que rueda al cambiar. */
+private fun notifAppsWidth(n: Int, ic: Float): Float = if (n == 0) 0f else ic * 0.86f * (1 + (n - 1) * 0.7f)
+
+/** Iconos de las apps con avisos: redonditos, montados un poco uno sobre otro, con borde del color de la barra. */
 @Composable
-private fun NotifCount(count: Int, tint: Color, ic: Float, modifier: Modifier = Modifier) {
-    val onTint = if (0.299f * tint.red + 0.587f * tint.green + 0.114f * tint.blue > 0.5f) Color.Black else Color.White
-    Box(modifier.size(ic.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
-        AnimatedContent(
-            count.coerceAtMost(99),
-            transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
-            label = "avisos",
-        ) { n ->
-            Text(
-                "$n", color = onTint, fontSize = (ic * if (n > 9) 0.5f else 0.62f).sp, fontWeight = FontWeight.Black,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false), lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)),
-            )
+private fun NotifApps(apps: List<NotifIcon>, ring: Color, ic: Float, modifier: Modifier = Modifier) {
+    val d = ic * 0.86f
+    Box(modifier.width(notifAppsWidth(apps.size, ic).dp).height(ic.dp)) {
+        // El de atrás primero: el más reciente queda encima y a la izquierda.
+        apps.withIndex().reversed().forEach { (i, a) ->
+            val bmp = a.icon as? android.graphics.Bitmap
+            androidx.compose.runtime.key(a.pkg) {
+                Box(
+                    Modifier.align(Alignment.CenterStart).offset(x = (i * d * 0.7f).dp).size(d.dp)
+                        .clip(CircleShape).background(ring).padding(1.2.dp).clip(CircleShape),
+                ) {
+                    if (bmp != null) androidx.compose.foundation.Image(
+                        bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    ) else Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.8f)))
+                }
+            }
         }
     }
 }
@@ -240,25 +256,14 @@ fun CellBars(level: Int, tint: Color, ic: Float) {
     val bars = (0 until 4).map { i ->
         animateFloatAsState(if (i < level) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 300f + i * 60f), label = "bar$i").value
     }
-    Canvas(Modifier.size((ic * 1.15f).dp, ic.dp)) {
-        val gap = size.width * 0.09f
-        val w = (size.width - 3 * gap) / 4
-        val bottom = size.height * 0.9f
-        for (i in 0 until 4) {
-            val h = size.height * (0.32f + 0.2f * i) * 0.95f
-            val top = bottom - h
-            drawRoundRect(tint.copy(alpha = 0.28f), Offset(i * (w + gap), top), Size(w, h), CornerRadius(w * 0.35f))
-            val fh = h * bars[i]
-            if (fh > 0.5f) drawRoundRect(tint, Offset(i * (w + gap), bottom - fh), Size(w, fh), CornerRadius(w * 0.35f))
-        }
-    }
+    Canvas(Modifier.size((ic * Glyphs.CELL_W).dp, ic.dp)) { with(Glyphs) { cell(bars, tint) } }
 }
 
 /** Wifi estilo iOS: cuña y dos bandas gordas que se encienden por orden. */
 @Composable
 fun WifiFan(level: Int, tint: Color, ic: Float) {
     val lit = animateFloatAsState(level.coerceIn(0, 4) * 0.75f, spring(dampingRatio = 0.7f, stiffness = 220f), label = "wifi").value
-    Canvas(Modifier.size((ic * 1.35f).dp, ic.dp)) { with(Glyphs) { wifi(lit, tint) } }
+    Canvas(Modifier.size((ic * Glyphs.WIFI_W).dp, ic.dp)) { with(Glyphs) { wifi(lit, tint) } }
 }
 
 /**
@@ -268,46 +273,44 @@ fun WifiFan(level: Int, tint: Color, ic: Float) {
 @Composable
 fun BatteryGlyph(percent: Int, charging: Boolean, showPercent: Boolean, tint: Color, ic: Float) {
     val fillTo by animateFloatAsState(percent.coerceIn(0, 100) / 100f, spring(dampingRatio = 0.8f, stiffness = 120f), label = "bat")
+    val low = percent <= 15 && !charging
     val fill = when {
         charging -> ChargeGreen
-        percent <= 15 -> LowRed
+        low -> LowRed
         else -> tint
     }
-    val onFill = if (0.299f * fill.red + 0.587f * fill.green + 0.114f * fill.blue > 0.5f) Color.Black else Color.White
-    val measurer = rememberTextMeasurer()
-    val w = batteryWidth(ic, showPercent)
-    Canvas(Modifier.size(w.dp, ic.dp)) {
-        val h = size.height * 0.8f
-        val top = (size.height - h) / 2
-        val capW = size.width * 0.06f
-        val gap = size.width * 0.03f
-        val bodyW = size.width - capW - gap
-        val body = Path().apply { addRoundRect(RoundRect(0f, top, bodyW, top + h, CornerRadius(h * 0.34f))) }
-        drawPath(body, tint.copy(alpha = 0.35f))
-        val fillEnd = bodyW * fillTo
-        clipPath(body) { drawRect(fill, Offset(0f, top), Size(fillEnd, h)) }
-        drawRoundRect(tint.copy(alpha = 0.4f), Offset(bodyW + gap, top + h * 0.3f), Size(capW, h * 0.4f), CornerRadius(capW * 0.6f))
+    val light = 0.299f * tint.red + 0.587f * tint.green + 0.114f * tint.blue > 0.5f
+    // Como en iOS: el número va recortado en oscuro encima de todo (claro si la batería está en rojo).
+    val numColor = if (low || !light) Color.White else Color.Black
+    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 800, false)
+        textAlign = android.graphics.Paint.Align.CENTER
+    } }
+    Canvas(Modifier.size((batteryWidth(ic, showPercent, charging)).dp, ic.dp)) {
+        val hb = size.height * BAT_H
+        val bw = hb * 2.1f
+        val top = (size.height - hb) / 2
+        val capW = hb * 0.11f
+        val gap = hb * 0.08f
+        val radius = CornerRadius(hb * 0.3f)
+        drawRoundRect(tint.copy(alpha = tint.alpha * 0.35f), Offset(0f, top), Size(bw, hb), radius)
+        val body = Path().apply { addRoundRect(RoundRect(0f, top, bw, top + hb, radius)) }
+        clipPath(body) { drawRect(fill, Offset(0f, top), Size(bw * fillTo, hb)) }
+        drawRoundRect(tint.copy(alpha = tint.alpha * 0.4f), Offset(bw + gap, top + hb * 0.31f), Size(capW, hb * 0.38f), CornerRadius(capW * 0.7f))
         if (showPercent) {
-            val layout = measurer.measure(
-                "$percent",
-                TextStyle(
-                    fontSize = (h * 0.72f).toSp(), fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-                ),
-            )
-            val boltW = if (charging) h * 0.42f else 0f
-            val total = layout.size.width + boltW
-            val x0 = (bodyW - total) / 2
-            val y0 = top + (h - layout.size.height) / 2
-            fun group(c: Color) {
-                drawText(layout, color = c, topLeft = Offset(x0, y0))
-                if (charging) with(Glyphs) { bolt(Offset(x0 + layout.size.width + boltW * 0.55f, top + h / 2), h * 0.62f, c) }
-            }
-            clipRect(right = fillEnd) { group(onFill) }
-            clipRect(left = fillEnd) { group(tint) }
-        } else if (charging) {
-            with(Glyphs) { bolt(Offset(bodyW / 2, top + h / 2), h * 0.7f, onFill) }
+            // Centrado por la caja real de las cifras (no por la línea del texto): queda justo en el medio.
+            paint.textSize = hb * 0.86f
+            paint.color = numColor.toArgb()
+            val txt = "$percent"
+            val r = android.graphics.Rect()
+            paint.getTextBounds(txt, 0, txt.length, r)
+            drawContext.canvas.nativeCanvas.drawText(txt, bw / 2, top + hb / 2 - r.exactCenterY(), paint)
+        }
+        if (charging) {
+            val bh = hb * 1.05f
+            with(Glyphs) { bolt(Offset(bw + gap + capW + hb * 0.22f + bh * 0.25f, size.height / 2), bh, tint) }
         }
     }
 }
+
+private const val BAT_H = 0.62f

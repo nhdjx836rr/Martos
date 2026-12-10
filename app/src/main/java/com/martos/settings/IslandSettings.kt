@@ -6,7 +6,7 @@ enum class AnimStyle(val label: String) {
     SPRING("Resorte"), SMOOTH("Suave"), SNAPPY("Rápida"), ELASTIC("Elástica"), GENTLE("Lenta"), JELLY("Gelatina"),
 }
 
-enum class HomeIconShape(val label: String) { SQUIRCLE("Redondeado"), CIRCLE("Círculo"), ORIGINAL("Original") }
+enum class HomeIconShape(val label: String) { SQUIRCLE("Redondeado"), CIRCLE("Círculo"), SQUARE("Cuadrado"), ORIGINAL("Original") }
 
 enum class HomeClockStyle(val label: String) { LIGHT("Fino"), BOLD("Grueso"), CENTER("Centrado"), HIDDEN("Sin reloj") }
 
@@ -88,7 +88,8 @@ data class IslandSettings(
     val homeColumns: Int = 4,
     val homeClockStyle: HomeClockStyle = HomeClockStyle.LIGHT,
     val homeDockStyle: HomeDockStyle = HomeDockStyle.GLASS,
-    val homeAccentArgb: Long = 0xFF8B7CFF,
+    /** De fábrica blanco: el inicio va en blanco y negro. */
+    val homeAccentArgb: Long = 0xFFFFFFFF,
     /** Apps fijadas en el inicio, en orden ("paquete/actividad" separadas por |). */
     val homePinned: String = "",
     /** Apps del dock; null = aún sin tocar (se ponen las de siempre). */
@@ -101,6 +102,8 @@ data class IslandSettings(
     val homeCardStyle: HomeDockStyle = HomeDockStyle.GLASS,
     /** Nombres cambiados: "clave\u001Fnombre" separados por \u001E. */
     val homeRenames: String = "",
+    /** Aspecto propio de cada app (forma, estilo, color), ver IconLooks. */
+    val homeIconLooks: String = "",
     /** Pinta una franja negra detrás de la barra de Martos que tapa los iconos de la barra de Android. */
     val barCover: Boolean = true,
     /** Deslizar hacia abajo desde la barra abre el panel de Martos (no el de Android). */

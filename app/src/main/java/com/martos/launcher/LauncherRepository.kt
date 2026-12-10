@@ -80,23 +80,26 @@ class LauncherRepository(context: Context) {
     }
 
     /** Icono ya recortado con la forma y el estilo elegidos. Pesado: llamar fuera del hilo principal. */
-    private fun cacheKey(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int) = "$key#${shape.name}#$sizePx#${style.name}#$accent"
+    private fun cacheKey(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int, bg: Int?) = "$key#${shape.name}#$sizePx#${style.name}#$accent#${bg ?: "-"}"
 
     /** El icono si ya está pintado (sin esperar). */
-    fun cached(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int): ImageBitmap? = icons[cacheKey(key, shape, sizePx, style, accent)]
+    fun cached(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int, bg: Int? = null): ImageBitmap? = icons[cacheKey(key, shape, sizePx, style, accent, bg)]
 
-    fun icon(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle = HomeIconStyle.ORIGINAL, accent: Int = 0): ImageBitmap? {
-        val cacheKey = cacheKey(key, shape, sizePx, style, accent)
+    /** [bg]: color propio de la app (fondo del icono, o su tinte si va tintado); null = el de siempre. */
+    fun icon(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle = HomeIconStyle.ORIGINAL, accent: Int = 0, bg: Int? = null): ImageBitmap? {
+        val cacheKey = cacheKey(key, shape, sizePx, style, accent, bg)
         icons[cacheKey]?.let { return it }
         val info = infos[key] ?: return null
         val d = runCatching { info.getIcon(ctx.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val full = RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
+        val corner = sizePx * if (shape == HomeIconShape.SQUARE) 0.16f else 0.3f
         val path = Path().apply {
             if (shape == HomeIconShape.CIRCLE) addOval(full, Path.Direction.CW)
-            else addRoundRect(full, sizePx * 0.3f, sizePx * 0.3f, Path.Direction.CW)
+            else addRoundRect(full, corner, corner, Path.Direction.CW)
         }
+        val tint = if (style == HomeIconStyle.THEMED && bg != null) bg else accent
         val extra = (sizePx * 0.25f).toInt()
         val big = Rect(-extra, -extra, sizePx + extra, sizePx + extra)
         val mono = if (style == HomeIconStyle.THEMED && android.os.Build.VERSION.SDK_INT >= 33) (d as? AdaptiveIconDrawable)?.monochrome else null
@@ -104,21 +107,22 @@ class LauncherRepository(context: Context) {
             mono != null -> {
                 // Icono temático: el dibujo de la app en tu color sobre un fondo oscuro.
                 if (shape != HomeIconShape.ORIGINAL) c.clipPath(path) else c.clipPath(Path().apply { addRoundRect(full, sizePx * 0.3f, sizePx * 0.3f, Path.Direction.CW) })
-                c.drawColor(blend(accent, 0xFF15141B.toInt(), 0.82f))
+                c.drawColor(blend(tint, 0xFF15141B.toInt(), 0.82f))
                 mono.bounds = big
-                mono.setTint(blend(accent, 0xFFFFFFFF.toInt(), 0.25f))
+                mono.setTint(blend(tint, 0xFFFFFFFF.toInt(), 0.25f))
                 mono.draw(c)
             }
             d is AdaptiveIconDrawable && shape != HomeIconShape.ORIGINAL -> {
                 // Las capas adaptativas miden 108 y se ven 72: se agrandan para llenar la forma.
                 c.clipPath(path)
-                d.background?.let { it.bounds = big; it.draw(c) }
+                if (bg != null && style != HomeIconStyle.THEMED) c.drawColor(bg)
+                else d.background?.let { it.bounds = big; it.draw(c) }
                 d.foreground?.let { it.bounds = big; it.draw(c) }
             }
             d !is AdaptiveIconDrawable && shape != HomeIconShape.ORIGINAL -> {
                 // Icono antiguo: dentro de una forma blanca, para que todos midan lo mismo.
                 c.clipPath(path)
-                c.drawColor(if (style == HomeIconStyle.THEMED) blend(accent, 0xFF15141B.toInt(), 0.82f) else 0xFFFFFFFF.toInt())
+                c.drawColor(if (style == HomeIconStyle.THEMED) blend(tint, 0xFF15141B.toInt(), 0.82f) else bg ?: 0xFFFFFFFF.toInt())
                 val m = (sizePx * 0.17f).toInt()
                 d.setBounds(m, m, sizePx - m, sizePx - m)
                 d.draw(c)
@@ -147,8 +151,11 @@ class LauncherRepository(context: Context) {
     }
 
     /** Pinta de antemano los iconos para que al abrir el cajón ya estén listos. */
-    suspend fun warm(keys: List<String>, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int) = withContext(Dispatchers.Default) {
-        keys.forEach { k -> runCatching { icon(k, shape, sizePx, style, accent) } }
+    suspend fun warm(keys: List<String>, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int, looks: Map<String, IconLook> = emptyMap()) = withContext(Dispatchers.Default) {
+        keys.forEach { k ->
+            val l = looks[k]
+            runCatching { icon(k, l?.shape ?: shape, sizePx, l?.style ?: style, accent, l?.color?.toInt()) }
+        }
     }
 
     /**

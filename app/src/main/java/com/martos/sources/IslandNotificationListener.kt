@@ -116,7 +116,7 @@ class IslandNotificationListener : NotificationListenerService() {
         val n = sbn.notification ?: return
         // Barra de arriba: un icono por aviso visible (los "mínimos" tampoco salen en la de Android).
         if (importanceOf(sbn.key) >= android.app.NotificationManager.IMPORTANCE_LOW) {
-            com.martos.statusbar.StatusBarRepository.putIcon(com.martos.statusbar.NotifIcon(sbn.key, sbn.packageName, smallIconOf(sbn.packageName, n), sbn.postTime))
+            com.martos.statusbar.StatusBarRepository.putIcon(com.martos.statusbar.NotifIcon(sbn.key, sbn.packageName, iconOf(sbn.packageName), sbn.postTime))
         }
         // Los resúmenes de grupo duplican mensajes; pero un aviso fijo (cronómetro, grabadora) puede ser el único.
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && !NotifSignals.isOngoing(n.flags, sbn.isOngoing)) return

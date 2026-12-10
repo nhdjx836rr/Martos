@@ -99,14 +99,18 @@ fun Modifier.tapScale(
     enabled: Boolean = true,
     pressed: Float = 0.86f,
     onLongPress: (() -> Unit)? = null,
+    /** Como onLongPress, pero dice dónde está el dedo (dentro de lo pulsado). */
+    onLongPressAt: ((Offset) -> Unit)? = null,
     onTap: () -> Unit,
 ): Modifier = composed {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val tap by rememberUpdatedState(onTap)
     val long by rememberUpdatedState(onLongPress)
+    val longAt by rememberUpdatedState(onLongPressAt)
+    val hasLong = onLongPress != null || onLongPressAt != null
     graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-        .pointerInput(enabled, onLongPress != null) {
+        .pointerInput(enabled, hasLong) {
             if (!enabled) return@pointerInput
             detectTapGestures(
                 onPress = {
@@ -115,20 +119,28 @@ fun Modifier.tapScale(
                     scope.launch { scale.animateTo(1f, spring(0.42f, 520f)) }
                 },
                 onTap = { tap() },
-                onLongPress = if (onLongPress != null) { _ -> long?.invoke() } else null,
+                onLongPress = if (hasLong) { at ->
+                    scope.launch { scale.animateTo(1f, spring(0.42f, 520f)) }
+                    longAt?.invoke(at) ?: long?.invoke()
+                } else null,
             )
         }
 }
 
-/** Icono de una app, ya con forma y estilo; aparece con un fundido cuando está listo. */
+/** Icono de una app, ya con forma y estilo (los suyos propios si se le cambiaron); aparece con un fundido cuando está listo. */
 @Composable
 fun AppIconImage(repo: LauncherRepository, key: String, s: IslandSettings, sizeDp: Int, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { sizeDp.dp.roundToPx() }
     val accent = Color(s.homeAccentArgb).toArgb()
+    val look = IconLooks.cachedDecode(s.homeIconLooks)[key]
+    val shape = look?.shape ?: s.homeIconShape
+    val style = look?.style ?: s.homeIconStyle
+    val bg = look?.color?.toInt()
     // Si ya está pintado sale al instante (sin parpadeo al hacer scroll); si no, se pinta aparte y aparece con un fundido.
-    val ready = remember(key, s.homeIconShape, px, s.homeIconStyle, accent) { repo.cached(key, s.homeIconShape, px, s.homeIconStyle, accent) }
-    val icon by produceState(ready, key, s.homeIconShape, px, s.homeIconStyle, accent) {
-        if (value == null) value = withContext(Dispatchers.Default) { repo.icon(key, s.homeIconShape, px, s.homeIconStyle, accent) }
+    // Al cambiar forma o estilo se vuelve a pintar siempre (antes se quedaba el icono viejo).
+    val ready = remember(key, shape, px, style, accent, bg) { repo.cached(key, shape, px, style, accent, bg) }
+    val icon by produceState(ready, key, shape, px, style, accent, bg) {
+        value = ready ?: withContext(Dispatchers.Default) { repo.icon(key, shape, px, style, accent, bg) }
     }
     val alpha = remember(key) { Animatable(if (ready != null) 1f else 0f) }
     LaunchedEffect(icon) { if (icon != null) alpha.animateTo(1f, tween(160)) }
@@ -141,7 +153,7 @@ fun AppIconImage(repo: LauncherRepository, key: String, s: IslandSettings, sizeD
 fun AppLabel(text: String, widthDp: Int) {
     Text(
         text, Modifier.width(widthDp.dp).padding(top = 6.dp),
-        style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = TextShadow, textAlign = TextAlign.Center),
+        style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = Sora, shadow = TextShadow, textAlign = TextAlign.Center),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
@@ -221,5 +233,47 @@ fun HomeSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
                 Spacer(Modifier.height(4.dp))
             }
         }
+    }
+}
+
+
+/** Opción con dibujo (en vez de nombre): se marca con un borde blanco que aparece con un muelle. */
+@Composable
+fun PreviewTile(selected: Boolean, modifier: Modifier = Modifier, label: String? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val ring by androidx.compose.animation.core.animateDpAsState(if (selected) 2.5.dp else 0.dp, motion(), label = "borde")
+    val bg by animateColorAsState(if (selected) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.07f), tween(200), label = "fondo")
+    androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier.tapScale(pressed = 0.92f, onTap = onClick).clip(RoundedCornerShape(20.dp)).background(bg)
+                .border(ring, Color.White, RoundedCornerShape(20.dp)),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+        if (label != null) Text(
+            label, Modifier.padding(top = 6.dp), color = Color.White.copy(alpha = if (selected) 1f else 0.55f),
+            fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = Sora,
+        )
+    }
+}
+
+/** Dibujo de un tamaño en celdas: una cuadrícula de [gridC]×[gridR] con [c]×[r] encendidas. */
+@Composable
+fun SizeGlyph(c: Int, r: Int, gridC: Int, gridR: Int, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val gap = size.minDimension * 0.1f
+        val cw = (size.width - gap * (gridC - 1)) / gridC
+        val ch = (size.height - gap * (gridR - 1)) / gridR
+        val cell = minOf(cw, ch)
+        val ox = (size.width - (cell * gridC + gap * (gridC - 1))) / 2
+        val oy = (size.height - (cell * gridR + gap * (gridR - 1))) / 2
+        for (y in 0 until gridR) for (x in 0 until gridC) {
+            drawRoundRect(
+                Color.White.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(ox + x * (cell + gap), oy + y * (cell + gap)),
+                androidx.compose.ui.geometry.Size(cell, cell), androidx.compose.ui.geometry.CornerRadius(cell * 0.28f),
+            )
+        }
+        drawRoundRect(
+            Color.White, androidx.compose.ui.geometry.Offset(ox, oy),
+            androidx.compose.ui.geometry.Size(cell * c + gap * (c - 1), cell * r + gap * (r - 1)), androidx.compose.ui.geometry.CornerRadius(cell * 0.28f),
+        )
     }
 }

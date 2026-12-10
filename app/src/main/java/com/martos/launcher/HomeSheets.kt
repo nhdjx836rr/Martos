@@ -1,5 +1,7 @@
 package com.martos.launcher
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,6 +58,20 @@ sealed interface HomeSheetKind {
 
 private val Red = Color(0xFFFF5C5C)
 
+/** Colores para el fondo (o el tinte) del icono de una app. */
+private val IconColors = listOf(
+    "Negro" to 0xFF111114, "Blanco" to 0xFFF4F4F6, "Gris" to 0xFF3A3A42, "Rojo" to 0xFFFF453A, "Naranja" to 0xFFFF9F0A,
+    "Amarillo" to 0xFFFFD60A, "Verde" to 0xFF30D158, "Azul" to 0xFF0A84FF, "Morado" to 0xFFBF5AF2, "Rosa" to 0xFFFF375F,
+)
+
+/** Tamaño de widget dibujado (en vez de "2×2"): todos los botones iguales. */
+@Composable
+private fun SizeTile(c: Int, r: Int, selected: Boolean, onPick: () -> Unit) {
+    PreviewTile(selected, Modifier.size(width = 58.dp, height = 46.dp), onClick = onPick) {
+        SizeGlyph(c, r, 4, 3, Modifier.size(width = 36.dp, height = 27.dp))
+    }
+}
+
 @Composable
 fun SwitchLine(text: String, on: Boolean, accent: Color, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -87,55 +103,104 @@ fun SwatchRow(colors: List<Pair<String, Long>>, selected: Long, onPick: (Long) -
             val ring by animateDpAsState(if (selected == argb) 3.dp else 0.dp, motion(), label = "anillo")
             Box(
                 Modifier.size(40.dp).tapScale(pressed = 0.85f) { onPick(argb) }
-                    .border(ring, Color.White, CircleShape).padding(5.dp).clip(CircleShape).background(Color(argb)),
-            )
+                    .border(ring, Color.White, CircleShape).padding(5.dp).clip(CircleShape)
+                    .then(if (argb == 0L) Modifier.border(2.dp, Color.White.copy(alpha = 0.5f), CircleShape) else Modifier.background(Color(argb))),
+            ) {
+                if (argb == 0L) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    drawLine(Color.White.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(size.width * 0.25f, size.height * 0.75f), androidx.compose.ui.geometry.Offset(size.width * 0.75f, size.height * 0.25f), 3f)
+                }
+            }
         }
     }
 }
 
-/** Todo lo del inicio en una hoja: iconos, reloj, widgets, dock, color y animaciones. */
+/** Fila de opciones con dibujo, repartidas a lo ancho y todas del mismo tamaño. */
+@Composable
+private fun <T> TileRow(options: List<T>, selected: T, label: (T) -> String?, onPick: (T) -> Unit, height: Int = 84, content: @Composable (T) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.forEach { o ->
+            Box(Modifier.weight(1f)) {
+                PreviewTile(o == selected, Modifier.fillMaxWidth().height(height.dp), label(o), onClick = { onPick(o) }) { content(o) }
+            }
+        }
+    }
+}
+
+/** Todo lo del inicio en una hoja, con dibujos de cómo queda cada opción (no nombres). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CustomizeSheet(s: IslandSettings, onUpdate: ((IslandSettings) -> IslandSettings) -> Unit, onReset: () -> Unit) {
+fun CustomizeSheet(s: IslandSettings, repo: LauncherRepository, sampleKey: String?, onUpdate: ((IslandSettings) -> IslandSettings) -> Unit, onReset: () -> Unit) {
     val accent = Color(s.homeAccentArgb)
     SheetTitle("Personalizar")
-    SheetLabel("Forma de los iconos")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeIconShape.entries.forEach { v -> Chip(v.label, s.homeIconShape == v, accent) { onUpdate { it.copy(homeIconShape = v) } } }
+    // Un icono de muestra (el primero del dock) pintado con cada opción, tal cual quedaría.
+    @Composable fun Sample(o: IslandSettings, size: Int = 44) {
+        if (sampleKey != null) AppIconImage(repo, sampleKey, o.copy(homeIconLooks = ""), size)
+        else Box(Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.3f).dp)).background(Color.White.copy(alpha = 0.4f)))
     }
-    SheetLabel("Estilo de los iconos")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeIconStyle.entries.forEach { v -> Chip(v.label, s.homeIconStyle == v, accent) { onUpdate { it.copy(homeIconStyle = v) } } }
+    SheetLabel("Forma")
+    TileRow(HomeIconShape.entries, s.homeIconShape, { it.label }, { v -> onUpdate { it.copy(homeIconShape = v) } }) { v -> Sample(s.copy(homeIconShape = v)) }
+    SheetLabel("Estilo")
+    TileRow(HomeIconStyle.entries, s.homeIconStyle, { it.label }, { v -> onUpdate { it.copy(homeIconStyle = v) } }) { v -> Sample(s.copy(homeIconStyle = v)) }
+    SheetLabel("Tamaño")
+    TileRow(listOf(48, 60, 72), listOf(48, 60, 72).minBy { kotlin.math.abs(it - s.homeIconSizeDp) }, { null }, { v -> onUpdate { it.copy(homeIconSizeDp = v) } }, height = 96) { v ->
+        Sample(s, (v * 0.8f).toInt())
     }
-    if (s.homeIconStyle == HomeIconStyle.THEMED) Text("Tintados usa el dibujo temático de cada app (si lo tiene) en tu color.", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
-    SliderLine("Tamaño de los iconos", s.homeIconSizeDp, 44..76, " dp", accent) { v -> onUpdate { it.copy(homeIconSizeDp = v) } }
     SheetLabel("Columnas")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (3..6).forEach { n -> Chip("$n", s.homeColumns == n, accent) { onUpdate { it.copy(homeColumns = n) } } }
+    TileRow((3..6).toList(), s.homeColumns, { null }, { n -> onUpdate { it.copy(homeColumns = n) } }, height = 64) { n ->
+        SizeGlyph(n, 2, n, 2, Modifier.size(width = 44.dp, height = 24.dp))
     }
-    SwitchLine("Nombres debajo de los iconos", s.homeLabels, accent) { v -> onUpdate { it.copy(homeLabels = v) } }
+    SheetLabel("Nombres")
+    TileRow(listOf(true, false), s.homeLabels, { null }, { v -> onUpdate { it.copy(homeLabels = v) } }, height = 90) { on ->
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Sample(s, 40)
+            if (on) Box(Modifier.padding(top = 7.dp).size(width = 34.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.7f)))
+        }
+    }
     SheetLabel("Reloj")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeClockStyle.entries.filter { it != HomeClockStyle.HIDDEN }.forEach { v -> Chip(v.label, s.homeClockStyle == v, accent) { onUpdate { it.copy(homeClockStyle = v) } } }
+    TileRow(HomeClockStyle.entries.filter { it != HomeClockStyle.HIDDEN }, s.homeClockStyle, { null }, { v -> onUpdate { it.copy(homeClockStyle = v) } }, height = 84) { v ->
+        Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp), contentAlignment = if (v == HomeClockStyle.CENTER) Alignment.Center else Alignment.CenterStart) {
+            Text(
+                "9:41", color = Color.White, fontSize = 30.sp, fontFamily = Sora, letterSpacing = (-1).sp,
+                fontWeight = if (v == HomeClockStyle.BOLD) FontWeight.ExtraBold else FontWeight.Light,
+            )
+        }
     }
     SheetLabel("Fondo de los widgets")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeDockStyle.entries.forEach { v -> Chip(v.label, s.homeCardStyle == v, accent) { onUpdate { it.copy(homeCardStyle = v) } } }
+    TileRow(HomeDockStyle.entries, s.homeCardStyle, { null }, { v -> onUpdate { it.copy(homeCardStyle = v) } }, height = 74) { v ->
+        Box(Modifier.size(width = 54.dp, height = 40.dp).glass(v, RoundedCornerShape(12.dp)).border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(12.dp)))
     }
     SheetLabel("Dock")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeDockStyle.entries.forEach { v -> Chip(v.label, s.homeDockStyle == v, accent) { onUpdate { it.copy(homeDockStyle = v) } } }
+    TileRow(HomeDockStyle.entries, s.homeDockStyle, { null }, { v -> onUpdate { it.copy(homeDockStyle = v) } }, height = 74) { v ->
+        Box(
+            Modifier.size(width = 66.dp, height = 28.dp).glass(v, RoundedCornerShape(14.dp))
+                .border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) { Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(4) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.85f))) } } }
     }
     SheetLabel("Color")
     SwatchRow(IslandSettings.VOLUME_COLORS, s.homeAccentArgb) { c -> onUpdate { it.copy(homeAccentArgb = c) } }
     SheetLabel("Animaciones")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeMotion.entries.forEach { v -> Chip(v.label, s.homeMotion == v, accent) { onUpdate { it.copy(homeMotion = v) } } }
-    }
+    TileRow(HomeMotion.entries, s.homeMotion, { it.label }, { v -> onUpdate { it.copy(homeMotion = v) } }, height = 64) { v -> MotionDot(v) }
     Spacer(Modifier.height(8.dp))
     var sure by remember { mutableStateOf(false) }
     LaunchedEffect(sure) { if (sure) { kotlinx.coroutines.delay(3000); sure = false } }
     SheetButton(if (sure) "¿Seguro? Toca otra vez" else "Restablecer el inicio", color = Red) { if (sure) { sure = false; onReset() } else sure = true }
+}
+
+/** Una bolita que va y viene con el muelle de cada tipo de animación: se ve la diferencia. */
+@Composable
+private fun MotionDot(m: HomeMotion) {
+    val x = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(m) {
+        while (true) {
+            x.animateTo(1f, androidx.compose.animation.core.spring(m.damping, m.stiffness)); kotlinx.coroutines.delay(500)
+            x.animateTo(0f, androidx.compose.animation.core.spring(m.damping, m.stiffness)); kotlinx.coroutines.delay(500)
+        }
+    }
+    Box(Modifier.size(width = 56.dp, height = 14.dp)) {
+        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((x.value * 42.dp.roundToPx()).toInt(), 0) }.size(14.dp).clip(CircleShape).background(Color.White))
+    }
 }
 
 /** Galería de widgets: vista previa en directo y tamaños; tocar un tamaño lo añade. */
@@ -157,8 +222,8 @@ fun WidgetGallery(s: IslandSettings, repo: LauncherRepository, apps: List<AppEnt
             }
             Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(kind.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    sizes.forEach { (c, r) -> Chip("$c×$r", false, accent) { onAdd(kind, c, r) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sizes.forEach { (c, r) -> SizeTile(c, r, false) { onAdd(kind, c, r) } }
                 }
             }
         }
@@ -170,7 +235,7 @@ fun WidgetGallery(s: IslandSettings, repo: LauncherRepository, apps: List<AppEnt
 fun AppSheet(
     app: AppEntry, label: String, s: IslandSettings, repo: LauncherRepository,
     onHome: Boolean, inDock: Boolean, dockFull: Boolean,
-    onRename: (String) -> Unit, onToggleHome: () -> Unit, onToggleDock: () -> Unit,
+    onRename: (String) -> Unit, onLook: (IconLook) -> Unit, onToggleHome: () -> Unit, onToggleDock: () -> Unit,
 ) {
     val accent = Color(s.homeAccentArgb)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,12 +250,26 @@ fun AppSheet(
     Row(verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(
             name, { name = it }, singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = SolidColor(accent),
+            textStyle = TextStyle(color = Color.White, fontSize = 16.sp, fontFamily = Sora), cursorBrush = SolidColor(accent),
             modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 16.dp, vertical = 13.dp),
         )
         if (name != label) Box(Modifier.padding(start = 8.dp)) { Chip("Guardar", true, accent) { onRename(name) } }
     }
     if (label != app.label) Text("Toca Guardar con el nombre vacío para volver a \"${app.label}\".", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+    // Su icono, solo para esta app: forma, estilo y color (lo que no toques sigue lo general).
+    val look = IconLooks.cachedDecode(s.homeIconLooks)[app.key] ?: IconLook(null, null, null)
+    val plain = s.copy(homeIconLooks = "")
+    SheetLabel("Forma del icono")
+    TileRow(HomeIconShape.entries, look.shape ?: s.homeIconShape, { null }, { v -> onLook(look.copy(shape = v)) }, height = 70) { v ->
+        AppIconImage(repo, app.key, plain.copy(homeIconShape = v, homeIconStyle = look.style ?: s.homeIconStyle), 42)
+    }
+    SheetLabel("Estilo del icono")
+    TileRow(HomeIconStyle.entries, look.style ?: s.homeIconStyle, { null }, { v -> onLook(look.copy(style = v)) }, height = 70) { v ->
+        AppIconImage(repo, app.key, plain.copy(homeIconShape = look.shape ?: s.homeIconShape, homeIconStyle = v), 42)
+    }
+    SheetLabel("Color del icono")
+    SwatchRow(listOf("Normal" to 0L) + IconColors, look.color ?: 0L) { c -> onLook(look.copy(color = c.takeIf { it != 0L })) }
+    if (!look.isDefault) SheetButton("Volver al icono normal") { onLook(IconLook(null, null, null)) }
     Spacer(Modifier.height(4.dp))
     if (inDock || !dockFull) SheetButton(if (inDock) "Quitar del dock" else "Poner en el dock", onClick = onToggleDock)
     SheetButton(if (onHome) "Quitar del inicio" else "Añadir al inicio", onClick = onToggleHome)
@@ -204,19 +283,19 @@ fun WidgetSheet(w: HomeItem.Widget, s: IslandSettings, onResize: (Int, Int) -> U
     val accent = Color(s.homeAccentArgb)
     SheetTitle(w.kind.label)
     SheetLabel("Tamaño")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        w.kind.sizes(s.homeColumns).forEach { (c, r) -> Chip("$c×$r", w.cols == c && w.rows == r, accent) { onResize(c, r) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        w.kind.sizes(s.homeColumns).forEach { (c, r) -> SizeTile(c, r, w.cols == c && w.rows == r) { onResize(c, r) } }
     }
     Text("También puedes estirarlo o encogerlo arrastrando su esquina mientras editas el inicio.", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
     if (w.kind == WidgetKind.CLOCK) {
         SheetLabel("Estilo")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeClockStyle.entries.filter { it != HomeClockStyle.HIDDEN }.forEach { v -> Chip(v.label, s.homeClockStyle == v, accent) { onUpdate { it.copy(homeClockStyle = v) } } }
+        TileRow(HomeClockStyle.entries.filter { it != HomeClockStyle.HIDDEN }, s.homeClockStyle, { null }, { v -> onUpdate { it.copy(homeClockStyle = v) } }, height = 72) { v ->
+            Text("9:41", color = Color.White, fontSize = 26.sp, fontFamily = Sora, fontWeight = if (v == HomeClockStyle.BOLD) FontWeight.ExtraBold else FontWeight.Light)
         }
     }
     SheetLabel("Fondo")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeDockStyle.entries.forEach { v -> Chip(v.label, s.homeCardStyle == v, accent) { onUpdate { it.copy(homeCardStyle = v) } } }
+    TileRow(HomeDockStyle.entries, s.homeCardStyle, { null }, { v -> onUpdate { it.copy(homeCardStyle = v) } }, height = 70) { v ->
+        Box(Modifier.size(width = 50.dp, height = 36.dp).glass(v, RoundedCornerShape(11.dp)).border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(11.dp)))
     }
     Spacer(Modifier.height(4.dp))
     SheetButton("Quitar widget", color = Red, onClick = onRemove)
