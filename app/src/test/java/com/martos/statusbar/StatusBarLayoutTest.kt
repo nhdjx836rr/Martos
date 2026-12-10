@@ -52,4 +52,22 @@ class StatusBarLayoutTest {
     @Test fun pill_too_thin_to_hold_anything_vanishes_instead_of_showing_a_sliver() {
         assertEquals(0f, StatusBarLayout.pillWidth(StatusBarLayout.MIN_PILL_DP - 1f), 0.001f)
     }
+
+    // Iconos por prioridad (batería, wifi, cobertura, sonido): si no caben todos, se quedan los primeros.
+    @Test fun keeps_the_most_important_icons_that_fit() {
+        val widths = listOf(34f, 20f, 20f, 18f)
+        assertEquals(4, StatusBarLayout.keepFitting(widths, spacing = 6f, availableDp = 200f))
+        assertEquals(2, StatusBarLayout.keepFitting(widths, spacing = 6f, availableDp = 60f))
+        assertEquals(0, StatusBarLayout.keepFitting(widths, spacing = 6f, availableDp = 20f))
+    }
+
+    @Test fun exact_fit_counts() {
+        assertEquals(2, StatusBarLayout.keepFitting(listOf(30f, 20f), spacing = 5f, availableDp = 55f))
+    }
+
+    // La píldora se une a la isla: 0 = en su sitio, 1 = dentro de la isla.
+    @Test fun pills_are_absorbed_only_while_the_island_is_open() {
+        assertEquals(1f, StatusBarLayout.absorbTarget(expanded = true), 0f)
+        assertEquals(0f, StatusBarLayout.absorbTarget(expanded = false), 0f)
+    }
 }

@@ -21,6 +21,19 @@ object StatusBarLayout {
     /** Ancho de la píldora de un lado: llena el sitio hasta la isla y se esfuma si no queda sitio. */
     fun pillWidth(availableDp: Float): Float = if (availableDp < MIN_PILL_DP) 0f else availableDp
 
+    /** Cuántos iconos caben (en orden de importancia): se quedan los primeros, nunca se aprietan. */
+    fun keepFitting(widths: List<Float>, spacing: Float, availableDp: Float): Int {
+        var used = 0f
+        widths.forEachIndexed { i, w ->
+            used += w + if (i > 0) spacing else 0f
+            if (used > availableDp + 0.001f) return i
+        }
+        return widths.size
+    }
+
+    /** Con la isla abierta las píldoras se funden en ella; al cerrarse vuelven a salir de ella. */
+    fun absorbTarget(expanded: Boolean): Float = if (expanded) 1f else 0f
+
     fun fit(availableDp: Float, fullDp: Float, compactDp: Float): SideFit =
         SideFit(full = fullDp <= availableDp, compact = compactDp <= availableDp)
 }

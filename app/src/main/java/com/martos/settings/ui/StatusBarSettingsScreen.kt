@@ -129,7 +129,7 @@ private fun BarPreview(settings: IslandSettings) {
         val w = maxWidth.value
         val islandW by animateFloatAsState(if (open) w - 30f else settings.compactWidthDp().toFloat(), spring(0.8f, 380f), label = "isla")
         Box(Modifier.fillMaxWidth().height(34.dp)) {
-            StatusBarHost(sample, settings, islandCenterDp = w / 2, islandWidthDp = islandW, modifier = Modifier.fillMaxSize())
+            StatusBarHost(sample, settings, islandCenterDp = w / 2, islandWidthDp = islandW, islandOpen = open, modifier = Modifier.fillMaxSize())
         }
         Box(
             Modifier.align(Alignment.TopCenter).padding(top = 2.dp).width(islandW.dp).height(if (open) 96.dp else 30.dp)

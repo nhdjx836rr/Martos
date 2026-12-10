@@ -87,7 +87,7 @@ fun IslandHost(
     widthDp: Int? = null,
     onTouchFrame: (androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp) -> Unit = { _, _ -> },
     /** Ancho que se ve ahora de la isla (dp, 0 si está escondida): la barra de arriba se aparta de ella. */
-    onIslandWidth: (Float) -> Unit = {},
+    onIslandWidth: (width: Float, expanded: Boolean) -> Unit = { _, _ -> },
     ui: IslandUiState = remember { IslandUiState(System::currentTimeMillis) },
 ) {
     val haptic = LocalHapticFeedback.current
@@ -215,7 +215,7 @@ fun IslandHost(
     LaunchedEffect(touchW, touchH) { onTouchFrame(touchW, touchH) }
     // Cuenta también la burbuja (y su hueco simétrico): la barra tampoco debe quedar debajo de ella.
     val visibleW = if (hidden || hideAlpha < 0.05f) 0f else w.value + side.value
-    androidx.compose.runtime.SideEffect { onIslandWidth(visibleW) }
+    androidx.compose.runtime.SideEffect { onIslandWidth(visibleW, mode == Mode.EXPANDED) }
     Box(
         (if (fillWindow) Modifier.fillMaxSize().padding(top = pad) else Modifier.size(touchW, touchH).padding(pad)),
         contentAlignment = Alignment.TopCenter,

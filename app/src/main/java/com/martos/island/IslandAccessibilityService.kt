@@ -39,6 +39,7 @@ class IslandAccessibilityService : AccessibilityService() {
     private var barView: ComposeView? = null
     private var islandCenterDp by androidx.compose.runtime.mutableFloatStateOf(0f)
     private var islandWidthDp by androidx.compose.runtime.mutableFloatStateOf(0f)
+    private var islandOpen by mutableStateOf(false)
     private var barState by mutableStateOf(com.martos.statusbar.StatusBarState())
     private var touchView: View? = null
     private var owner: OverlayLifecycleOwner? = null
@@ -112,7 +113,7 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
             setContent {
-                IslandHost(state = state, settings = settings, ui = ui, fillWindow = true, onIslandWidth = { islandWidthDp = it }, onTouchFrame = { w, h ->
+                IslandHost(state = state, settings = settings, ui = ui, fillWindow = true, onIslandWidth = { w, open -> islandWidthDp = w; islandOpen = open }, onTouchFrame = { w, h ->
                     val d = resources.displayMetrics.density
                     touchParams.width = (w.value * d).toInt()
                     touchParams.height = (h.value * d).toInt()
@@ -149,7 +150,7 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
-            setContent { com.martos.statusbar.StatusBarHost(barState, settings, islandCenterDp, islandWidthDp) }
+            setContent { com.martos.statusbar.StatusBarHost(barState, settings, islandCenterDp, islandWidthDp, islandOpen) }
         }
         runCatching { wm?.addView(b, barParams) }.onSuccess { barView = b }
     }
