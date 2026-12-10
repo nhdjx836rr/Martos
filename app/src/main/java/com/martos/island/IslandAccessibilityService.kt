@@ -273,7 +273,10 @@ class IslandAccessibilityService : AccessibilityService() {
         val list = runCatching { windows }.getOrNull().orEmpty().map { w ->
             val r = android.graphics.Rect()
             w.getBoundsInScreen(r)
-            com.martos.statusbar.Win(w.type, r.height())
+            // De qué app es solo se mira en las ventanas grandes del sistema (las candidatas a ser el panel).
+            val big = w.type == com.martos.statusbar.ShadeDetector.TYPE_SYSTEM && r.height() > h * 0.4f
+            val pkg = if (big) runCatching { w.root?.packageName?.toString() }.getOrNull() else null
+            com.martos.statusbar.Win(w.type, r.top, r.height(), pkg)
         }
         val open = com.martos.statusbar.ShadeDetector.shadeOpen(list, h)
         if (open != shadeOpen) shadeOpen = open

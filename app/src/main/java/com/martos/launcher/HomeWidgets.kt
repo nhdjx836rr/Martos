@@ -95,7 +95,7 @@ fun rememberMinute(): Long {
 @Composable
 fun WidgetView(w: HomeItem.Widget, s: IslandSettings, repo: LauncherRepository, apps: List<AppEntry>, modifier: Modifier = Modifier) {
     val accent = Color(s.homeAccentArgb)
-    val card = if (w.kind == WidgetKind.CLOCK) modifier else modifier.glass(s.homeCardStyle, RoundedCornerShape(26.dp))
+    val card = if (w.kind == WidgetKind.CLOCK) modifier else modifier.glass(s.homeCardStyle, 26.dp)
     Box(card.fillMaxSize()) {
         when (w.kind) {
             WidgetKind.CLOCK -> ClockWidget(s, accent)

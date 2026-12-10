@@ -71,7 +71,7 @@ class LauncherRepository(context: Context) {
                 runCatching { la.getActivityList(null, user) }.getOrDefault(emptyList()).map { info ->
                     val key = info.componentName.flattenToShortString()
                     infos[key] = info
-                    AppEntry(key, info.label?.toString().orEmpty().ifBlank { info.componentName.packageName }, info.componentName.packageName)
+                    AppEntry(key, info.label?.toString().orEmpty().ifBlank { info.componentName.packageName }, info.componentName.packageName, info.applicationInfo?.category ?: -1)
                 }
             }
             infos.keys.retainAll(list.map { it.key }.toSet())

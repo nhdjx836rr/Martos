@@ -55,6 +55,9 @@ class HomeActivity : ComponentActivity() {
         HighRefresh.apply(window)
         hideSystemBar()
         repo = LauncherRepository(this).also { it.start() }
+        // El fondo que ve el cristal líquido (la foto elegida en Martos o, si Android deja, el del móvil).
+        val b = windowManager.currentWindowMetrics.bounds
+        lifecycleScope.launch { BackdropRepo.load(this@HomeActivity, b.width(), b.height()) }
         val store = SettingsStore(this)
         setContent {
             val settings by store.settings.collectAsState(initial = null)
@@ -87,11 +90,12 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    /** Esconde la barra de Android en el inicio (se puede asomar deslizando desde arriba). */
+    /** Esconde las barras de Android en el inicio (se pueden asomar deslizando desde el borde). */
     private fun hideSystemBar() {
         val c = WindowCompat.getInsetsController(window, window.decorView)
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        c.hide(WindowInsetsCompat.Type.statusBars())
+        // También la de abajo: el inicio es todo de Martos (deslizar desde abajo abre el cajón).
+        c.hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
     }
 
     override fun onResume() {

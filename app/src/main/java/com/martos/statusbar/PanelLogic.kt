@@ -5,15 +5,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Una ventana que hay en pantalla: su tipo (AccessibilityWindowInfo) y su alto en píxeles. */
-data class Win(val type: Int, val heightPx: Int)
+/** Una ventana que hay en pantalla: su tipo (AccessibilityWindowInfo), dónde empieza, su alto y de qué app es. */
+data class Win(val type: Int, val topPx: Int, val heightPx: Int, val pkg: String?)
 
-/** ¿Está bajado el panel de Android? Lo dice una ventana del sistema grande (la barra recogida es fina). */
+/**
+ * ¿Está bajado el panel de Android? Solo si hay una ventana de la interfaz del sistema que empieza
+ * arriba del todo y ocupa buena parte de la pantalla (la barra recogida es fina). Ventanas grandes
+ * de otras apps o diálogos del sistema no cuentan: si no, la barra de Martos se escondía sin motivo.
+ */
 object ShadeDetector {
     const val TYPE_SYSTEM = 3
+    const val SYSTEM_UI = "com.android.systemui"
 
     fun shadeOpen(windows: List<Win>, screenH: Int): Boolean =
-        windows.any { it.type == TYPE_SYSTEM && it.heightPx > screenH * 0.3f }
+        windows.any { it.type == TYPE_SYSTEM && it.pkg == SYSTEM_UI && it.topPx <= 0 && it.heightPx > screenH * 0.4f }
 }
 
 /** El panel de Martos sigue al dedo: medio alto de pantalla de recorrido lo abre entero. */

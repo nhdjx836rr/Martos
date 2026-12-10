@@ -10,7 +10,7 @@ enum class HomeIconShape(val label: String) { SQUIRCLE("Redondeado"), CIRCLE("C�
 
 enum class HomeClockStyle(val label: String) { LIGHT("Fino"), BOLD("Grueso"), CENTER("Centrado"), HIDDEN("Sin reloj") }
 
-enum class HomeDockStyle(val label: String) { GLASS("Cristal"), DARK("Oscuro"), NONE("Sin fondo") }
+enum class HomeDockStyle(val label: String) { LIQUID("Líquido"), GLASS("Cristal"), DARK("Oscuro"), NONE("Sin fondo") }
 
 /** Cómo se pintan los iconos: tal cual, tintados con tu color (iconos temáticos) o en blanco y negro. */
 enum class HomeIconStyle(val label: String) { ORIGINAL("Original"), THEMED("Tintados"), MONO("Blanco y negro") }
@@ -87,7 +87,7 @@ data class IslandSettings(
     val homeLabels: Boolean = true,
     val homeColumns: Int = 4,
     val homeClockStyle: HomeClockStyle = HomeClockStyle.LIGHT,
-    val homeDockStyle: HomeDockStyle = HomeDockStyle.GLASS,
+    val homeDockStyle: HomeDockStyle = HomeDockStyle.LIQUID,
     /** De fábrica blanco: el inicio va en blanco y negro. */
     val homeAccentArgb: Long = 0xFFFFFFFF,
     /** Apps fijadas en el inicio, en orden ("paquete/actividad" separadas por |). */
@@ -99,11 +99,13 @@ data class IslandSettings(
     val homeIconStyle: HomeIconStyle = HomeIconStyle.ORIGINAL,
     val homeMotion: HomeMotion = HomeMotion.BOUNCY,
     /** Fondo de los widgets. */
-    val homeCardStyle: HomeDockStyle = HomeDockStyle.GLASS,
+    val homeCardStyle: HomeDockStyle = HomeDockStyle.LIQUID,
     /** Nombres cambiados: "clave\u001Fnombre" separados por \u001E. */
     val homeRenames: String = "",
     /** Aspecto propio de cada app (forma, estilo, color), ver IconLooks. */
     val homeIconLooks: String = "",
+    /** El cajón agrupado por categorías (redes, IA, juegos...) o todo de la A a la Z. */
+    val homeDrawerGroups: Boolean = true,
     /** Pinta una franja negra detrás de la barra de Martos que tapa los iconos de la barra de Android. */
     val barCover: Boolean = true,
     /** Deslizar hacia abajo desde la barra abre el panel de Martos (no el de Android). */

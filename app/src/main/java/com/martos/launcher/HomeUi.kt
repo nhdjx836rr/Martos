@@ -1,5 +1,7 @@
 package com.martos.launcher
 
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.offset
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -84,11 +86,15 @@ fun <T> motion(): SpringSpec<T> {
 val TextShadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), 10f)
 val SheetBg = Color(0xFF1B1A21)
 
-/** Fondo de cristal, oscuro o nada, como el dock y los widgets. */
-fun Modifier.glass(style: HomeDockStyle, shape: Shape): Modifier = when (style) {
-    HomeDockStyle.GLASS -> clip(shape).background(Color.White.copy(alpha = 0.15f)).border(1.dp, Color.White.copy(alpha = 0.2f), shape)
-    HomeDockStyle.DARK -> clip(shape).background(Color.Black.copy(alpha = 0.55f))
-    HomeDockStyle.NONE -> this
+/** Fondo del dock y de los widgets: cristal líquido, cristal, oscuro o nada. */
+fun Modifier.glass(style: HomeDockStyle, corner: androidx.compose.ui.unit.Dp): Modifier {
+    val shape = RoundedCornerShape(corner)
+    return when (style) {
+        HomeDockStyle.LIQUID -> liquidGlass(corner)
+        HomeDockStyle.GLASS -> clip(shape).background(Color.White.copy(alpha = 0.15f)).border(1.dp, Color.White.copy(alpha = 0.2f), shape)
+        HomeDockStyle.DARK -> clip(shape).background(Color.Black.copy(alpha = 0.55f))
+        HomeDockStyle.NONE -> this
+    }
 }
 
 /**
@@ -209,8 +215,8 @@ fun HomeSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
             val density = LocalDensity.current.density
             Column(
                 Modifier.fillMaxWidth().heightIn(max = maxH)
-                    .graphicsLayer { translationY = drag.value }
-                    .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(SheetBg)
+                    .offset { IntOffset(0, drag.value.roundToInt()) }
+                    .liquidGlass(30.dp, dark = 0.62f)
                     .pointerInput(Unit) { detectTapGestures { } }, // los toques dentro no cierran la hoja
             ) {
                 Box(

@@ -41,3 +41,13 @@ class DragLogicTest {
         assertEquals(0f, flat.toGrid(40f, 120f).second, 0.01f)
     }
 }
+
+class DrawerGestureTest {
+    @Test fun shortSwipeUpOpens() = org.junit.Assert.assertTrue(DrawerGesture.opens(movedDp = 40f, velocityDpS = 0f))
+    @Test fun tinyTouchDoesNotOpen() = org.junit.Assert.assertFalse(DrawerGesture.opens(movedDp = 10f, velocityDpS = 0f))
+    @Test fun quickFlickOpensEvenIfShort() = org.junit.Assert.assertTrue(DrawerGesture.opens(movedDp = 12f, velocityDpS = -400f))
+    @Test fun goingBackDownAtTheEndDoesNotOpen() = org.junit.Assert.assertFalse(DrawerGesture.opens(movedDp = 120f, velocityDpS = 500f))
+    @Test fun shortPullDownCloses() = org.junit.Assert.assertTrue(DrawerGesture.closes(pulledDp = 40f, velocityDpS = 0f))
+    @Test fun pullThenPushBackUpStaysOpen() = org.junit.Assert.assertFalse(DrawerGesture.closes(pulledDp = 120f, velocityDpS = -500f))
+    @Test fun tinyPullStaysOpen() = org.junit.Assert.assertFalse(DrawerGesture.closes(pulledDp = 8f, velocityDpS = 0f))
+}

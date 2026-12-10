@@ -1,10 +1,15 @@
 package com.martos.launcher
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -73,10 +78,13 @@ fun AppDrawer(
     progress: () -> Float, travel: Float, isOpen: Boolean, labelOf: (AppEntry) -> String,
     onDrag: (Float) -> Unit, onRelease: (Float) -> Unit, onLaunched: () -> Unit,
     onLongPress: (AppEntry, LayoutCoordinates?, Offset) -> Unit,
+    onGroups: (Boolean) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     LaunchedEffect(isOpen) { if (!isOpen) query = "" }
     val shown = remember(apps, query) { AppSearch.filter(apps, query) }
+    val groups = remember(apps) { AppCategories.group(apps) }
+    val grouped = s.homeDrawerGroups && query.isBlank()
     val density = LocalDensity.current.density
     val drag by rememberUpdatedState(onDrag)
     val release by rememberUpdatedState(onRelease)
@@ -85,11 +93,9 @@ fun AppDrawer(
 
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer {
-                val p = progress()
-                translationY = (1f - p) * travel
-                alpha = (p * 3f).coerceIn(0f, 1f)
-            }
+            // Se mueve colocándolo (no solo al dibujar) para que el cristal líquido vea el fondo que tiene detrás en cada fotograma.
+            .offset { IntOffset(0, ((1f - progress()) * travel).roundToInt()) }
+            .graphicsLayer { alpha = (progress() * 3f).coerceIn(0f, 1f) }
             // Tirar hacia abajo con la lista arriba: el cajón baja con el dedo (aunque la lista viniera de un deslizamiento rápido).
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -123,8 +129,7 @@ fun AppDrawer(
             Modifier.fillMaxWidth().height((LocalDensity.current.run { travel.toDp() }) + 160.dp)
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(top = 10.dp)
-                .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xF2141418), Color(0xFA0B0B0E)))),
+                .liquidGlass(36.dp, dark = 0.55f),
         )
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(top = 10.dp)) {
             // Asa.
@@ -155,6 +160,24 @@ fun AppDrawer(
                     )
                 }
             }
+            // Categorías o A-Z: una píldora con el marcador que se desliza.
+            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                val pos by androidx.compose.animation.core.animateFloatAsState(if (s.homeDrawerGroups) 0f else 1f, motion(), label = "segmento")
+                Box(Modifier.size(width = 236.dp, height = 36.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f))) {
+                    Box(
+                        Modifier.padding(3.dp).size(width = 115.dp, height = 30.dp)
+                            .graphicsLayer { translationX = pos * 115.dp.toPx() }
+                            .clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.9f)),
+                    )
+                    Row(Modifier.matchParentSize()) {
+                        listOf(true to "Categorías", false to "A–Z").forEach { (g, label) ->
+                            Box(Modifier.weight(1f).fillMaxHeight().tapScale(pressed = 0.94f) { if (s.homeDrawerGroups != g) onGroups(g) }, contentAlignment = Alignment.Center) {
+                                Text(label, color = if (s.homeDrawerGroups == g) Color.Black else Color.White.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = Sora)
+                            }
+                        }
+                    }
+                }
+            }
             LazyVerticalGrid(
                 GridCells.Fixed(cols),
                 Modifier.fillMaxSize(),
@@ -162,10 +185,11 @@ fun AppDrawer(
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 60.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                itemsIndexed(shown, key = { _, a -> a.key }) { i, app ->
+                @Composable
+                fun Tile(app: AppEntry, i: Int) {
                     val row = (i / cols).coerceAtMost(9)
                     Box(
-                        Modifier.fillMaxWidth().animateItem()
+                        Modifier.fillMaxWidth()
                             // Al abrir, las filas suben escalonadas y crecen un poco: entra con vida.
                             .graphicsLayer {
                                 val q = 1f - progress().coerceIn(0f, 1f)
@@ -189,6 +213,21 @@ fun AppDrawer(
                         }
                     }
                 }
+                if (grouped) {
+                    var n = 0
+                    groups.forEach { (cat, list) ->
+                        item(key = "h:${cat.name}", span = { GridItemSpan(maxLineSpan) }, contentType = "cabecera") {
+                            Row(Modifier.fillMaxWidth().animateItem().padding(start = 10.dp, top = 8.dp), verticalAlignment = Alignment.Bottom) {
+                                Text(cat.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = Sora)
+                                Spacer(Modifier.width(8.dp))
+                                Text("${list.size}", color = Color.White.copy(alpha = 0.4f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Sora, modifier = Modifier.padding(bottom = 2.dp))
+                            }
+                        }
+                        val base = n
+                        itemsIndexed(list, key = { _, a -> a.key }, contentType = { _, _ -> "app" }) { i, app -> Box(Modifier.animateItem()) { Tile(app, base + i) } }
+                        n += list.size + cols
+                    }
+                } else itemsIndexed(shown, key = { _, a -> a.key }, contentType = { _, _ -> "app" }) { i, app -> Box(Modifier.animateItem()) { Tile(app, i) } }
             }
         }
     }

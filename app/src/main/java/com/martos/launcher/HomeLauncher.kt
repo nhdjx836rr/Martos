@@ -35,7 +35,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -245,7 +245,7 @@ private fun HomeContent(
         val screenW = constraints.maxWidth.toFloat()
         val screenH = constraints.maxHeight.toFloat()
         val topInset = WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat()
-        val bottomInset = WindowInsets.navigationBars.getBottom(density).toFloat()
+        val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.getBottom(density).toFloat()
         val iconPx = s.homeIconSizeDp * d
         val sidePad = 14 * d
         val cellW = (screenW - 2 * sidePad) / columns
@@ -431,6 +431,15 @@ private fun HomeContent(
                     }
                 },
         ) {
+            // Tu foto de fondo (si elegiste una en Personalizar); si no, se ve el fondo del móvil.
+            val backdrop by BackdropRepo.state.collectAsState()
+            backdrop?.photo?.let { photo ->
+                androidx.compose.foundation.Image(
+                    photo, null, Modifier.fillMaxSize()
+                        .graphicsLayer { val p = drawer.value.coerceIn(0f, 1f); val k = 1f + 0.04f * p; scaleX = k; scaleY = k },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+            }
             // ---------- Inicio ----------
             Box(
                 Modifier.fillMaxSize()
@@ -462,7 +471,7 @@ private fun HomeContent(
                                     closeDrawer()
                                     com.martos.statusbar.PanelBus.events.tryEmit(com.martos.statusbar.PanelEvent.Release(v))
                                 } else if (total < 0f) {
-                                    if (drawer.value > 0.22f || v < -HomeGesture.FLING_DP_S) openDrawer() else closeDrawer()
+                                    if (DrawerGesture.opens(-total / d, v)) openDrawer() else closeDrawer()
                                 } else when (HomeGesture.classify(total / d, v)) {
                                     HomeGesture.NOTIFICATIONS -> onNotifications()
                                     else -> closeDrawer()
@@ -544,7 +553,7 @@ private fun HomeContent(
                     Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -dockBottom.roundToInt()) }
                         .padding(horizontal = 10.dp).fillMaxWidth().height(with(density) { dockH.toDp() })
                         .graphicsLayer { val k = 1f + 0.03f * dockGlow; scaleX = k; scaleY = k }
-                        .glass(s.homeDockStyle, RoundedCornerShape(with(density) { (dockH * 0.42f).toDp() }))
+                        .glass(s.homeDockStyle, with(density) { (dockH * 0.42f).toDp() })
                         .then(if (dockGlow > 0.01f) Modifier.background(Color.White.copy(alpha = 0.12f * dockGlow), RoundedCornerShape(with(density) { (dockH * 0.42f).toDp() })) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -601,9 +610,10 @@ private fun HomeContent(
                 apps = apps, s = s, repo = repo, root = root, progress = { drawer.value }, travel = travel,
                 isOpen = drawer.targetValue == 1f, labelOf = labelOf,
                 onDrag = { delta -> scope.launch { drawer.snapTo((drawer.value - delta / travel).coerceIn(0f, 1f)) } },
-                onRelease = { v -> if (drawer.value < 0.8f || v > HomeGesture.FLING_DP_S) closeDrawer() else openDrawer() },
+                onRelease = { v -> if (DrawerGesture.closes((1f - drawer.value).coerceAtLeast(0f) * travel / d, v)) closeDrawer() else openDrawer() },
                 onLaunched = { scope.launch { delay(350); drawer.snapTo(0f); focus.clearFocus() } },
                 onLongPress = { app, coords, at -> startDrag(HomeItem.App(app.key), DragSource.DRAWER, coords, at) },
+                onGroups = { g -> onUpdate { it.copy(homeDrawerGroups = g) } },
             )
 
             // ---------- Carpeta abierta ----------
@@ -639,7 +649,7 @@ private fun HomeContent(
             // ---------- Hojas ----------
             HomeSheet(visible = sheet != null, onDismiss = { sheet = null }) {
                 when (val k = sheet ?: lastSheet) {
-                    HomeSheetKind.Customize -> CustomizeSheet(s, repo, dockKeys.firstOrNull() ?: apps.firstOrNull()?.key, onUpdate) {
+                    HomeSheetKind.Customize -> CustomizeSheet(s, repo, (dockKeys + apps.map { it.key }).distinct().take(8), onUpdate) {
                         sheet = null
                         commit(DefaultHome.build(apps, dockKeys, emptyList(), columns))
                     }

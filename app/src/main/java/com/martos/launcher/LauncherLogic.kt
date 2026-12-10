@@ -3,7 +3,8 @@ package com.martos.launcher
 import java.text.Normalizer
 
 /** Una app instalada. key = "paquete/actividad" (lo que se guarda al fijarla). */
-data class AppEntry(val key: String, val label: String, val pkg: String)
+/** Una app del cajón. [category]: la categoría que declara la app en Android (-1 si ninguna). */
+data class AppEntry(val key: String, val label: String, val pkg: String, val category: Int = -1)
 
 /** Orden y búsqueda del cajón: sin tildes ni mayúsculas, y primero lo que empieza por lo escrito. */
 object AppSearch {
@@ -80,5 +81,28 @@ object Renames {
         val clean = name.replace(PAIR, ' ').replace(ITEM, ' ').trim()
         if (clean.isEmpty()) m.remove(key) else m[key] = clean
         return encode(m)
+    }
+}
+
+/**
+ * El cajón con poco recorrido, como en iOS: un deslizamiento corto (o un toque rápido) basta para
+ * abrirlo o cerrarlo, y si al final el dedo vuelve hacia atrás, se queda como estaba.
+ */
+object DrawerGesture {
+    const val MIN_DP = 32f
+    const val FLICK_DP_S = 250f
+
+    /** [movedDp] hacia arriba (positivo); [velocityDpS] con el signo de la pantalla (negativo = hacia arriba). */
+    fun opens(movedDp: Float, velocityDpS: Float): Boolean = when {
+        velocityDpS > FLICK_DP_S -> false
+        velocityDpS < -FLICK_DP_S -> true
+        else -> movedDp >= MIN_DP
+    }
+
+    /** [pulledDp] hacia abajo (positivo). */
+    fun closes(pulledDp: Float, velocityDpS: Float): Boolean = when {
+        velocityDpS < -FLICK_DP_S -> false
+        velocityDpS > FLICK_DP_S -> true
+        else -> pulledDp >= MIN_DP
     }
 }

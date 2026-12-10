@@ -66,7 +66,7 @@ class IslandSettingsTest {
         assertEquals(null, d.homeLayout)
         assertEquals(HomeIconStyle.ORIGINAL, d.homeIconStyle)
         assertEquals(HomeMotion.BOUNCY, d.homeMotion)
-        assertEquals(HomeDockStyle.GLASS, d.homeCardStyle)
+        assertEquals(HomeDockStyle.LIQUID, d.homeCardStyle)
         assertEquals("", d.homeRenames)
         assertEquals(true, d.barCover)
         assertEquals(HomeIconShape.SQUIRCLE, d.homeIconShape)

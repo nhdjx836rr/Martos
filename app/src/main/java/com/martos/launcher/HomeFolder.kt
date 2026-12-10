@@ -78,7 +78,7 @@ fun FolderTile(f: HomeItem.Folder, s: IslandSettings, repo: LauncherRepository, 
                 .graphicsLayer { val k = 1f + 0.05f * highlight(); scaleX = k; scaleY = k },
         ) {
             Column(
-                Modifier.fillMaxSize().glass(s.homeCardStyle, RoundedCornerShape(26.dp)).padding(14.dp),
+                Modifier.fillMaxSize().glass(s.homeCardStyle, 26.dp).padding(14.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 val big = (icon * 0.78f).toInt()

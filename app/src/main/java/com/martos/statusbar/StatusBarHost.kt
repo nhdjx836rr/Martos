@@ -218,7 +218,7 @@ private enum class Slot { BATTERY, WIFI, CELL, RINGER }
 
 private fun batteryWidth(ic: Float, @Suppress("UNUSED_PARAMETER") showPct: Boolean, charging: Boolean = false): Float {
     val hb = ic * BAT_H
-    return hb * (2.1f + 0.08f + 0.11f) + if (charging) hb * (0.22f + 0.53f) else 0f
+    return hb * (BAT_RATIO + 0.07f + 0.1f) + if (charging) hb * (0.22f + 0.53f) else 0f
 }
 
 /** Cada icono entra con un pequeño rebote y sale encogiéndose. */
@@ -288,18 +288,20 @@ fun BatteryGlyph(percent: Int, charging: Boolean, showPercent: Boolean, tint: Co
     } }
     Canvas(Modifier.size((batteryWidth(ic, showPercent, charging)).dp, ic.dp)) {
         val hb = size.height * BAT_H
-        val bw = hb * 2.1f
+        val bw = hb * BAT_RATIO
         val top = (size.height - hb) / 2
-        val capW = hb * 0.11f
-        val gap = hb * 0.08f
-        val radius = CornerRadius(hb * 0.3f)
-        drawRoundRect(tint.copy(alpha = tint.alpha * 0.35f), Offset(0f, top), Size(bw, hb), radius)
+        val capW = hb * 0.1f
+        val gap = hb * 0.07f
+        val radius = CornerRadius(hb * 0.33f)
+        drawRoundRect(tint.copy(alpha = tint.alpha * 0.38f), Offset(0f, top), Size(bw, hb), radius)
         val body = Path().apply { addRoundRect(RoundRect(0f, top, bw, top + hb, radius)) }
         clipPath(body) { drawRect(fill, Offset(0f, top), Size(bw * fillTo, hb)) }
-        drawRoundRect(tint.copy(alpha = tint.alpha * 0.4f), Offset(bw + gap, top + hb * 0.31f), Size(capW, hb * 0.38f), CornerRadius(capW * 0.7f))
+        // Polo: medio óvalo pegado al cuerpo.
+        drawArc(tint.copy(alpha = tint.alpha * 0.42f), -90f, 180f, true, Offset(bw + gap - capW, top + hb * 0.3f), Size(capW * 2, hb * 0.4f))
         if (showPercent) {
-            // Centrado por la caja real de las cifras (no por la línea del texto): queda justo en el medio.
-            paint.textSize = hb * 0.86f
+            // Número grande como en iOS, centrado por la caja real de las cifras; si es "100" se encoge para caber.
+            paint.textSize = hb * 0.98f
+            paint.textSize = kotlin.math.min(paint.textSize, paint.textSize * (bw * 0.86f) / paint.measureText("$percent").coerceAtLeast(1f))
             paint.color = numColor.toArgb()
             val txt = "$percent"
             val r = android.graphics.Rect()
@@ -313,4 +315,5 @@ fun BatteryGlyph(percent: Int, charging: Boolean, showPercent: Boolean, tint: Co
     }
 }
 
-private const val BAT_H = 0.62f
+private const val BAT_H = 0.64f
+private const val BAT_RATIO = 1.95f

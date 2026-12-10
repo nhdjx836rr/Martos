@@ -72,16 +72,17 @@ class SettingsStore(context: Context) {
         val homeLabels = booleanPreferencesKey("home_labels")
         val homeCols = intPreferencesKey("home_cols")
         val homeClock = stringPreferencesKey("home_clock")
-        val homeDockStyle = stringPreferencesKey("home_dock_style")
+        val homeDockStyle = stringPreferencesKey("home_dock_style2")
         val homeAccent = longPreferencesKey("home_accent_bw")
         val homePinned = stringPreferencesKey("home_pinned")
         val homeDock = stringPreferencesKey("home_dock")
         val homeLayout = stringPreferencesKey("home_layout")
         val homeIconStyle = stringPreferencesKey("home_icon_style")
         val homeMotion = stringPreferencesKey("home_motion")
-        val homeCardStyle = stringPreferencesKey("home_card_style")
+        val homeCardStyle = stringPreferencesKey("home_card_style2")
         val homeRenames = stringPreferencesKey("home_renames")
         val homeIconLooks = stringPreferencesKey("home_icon_looks")
+        val homeDrawerGroups = booleanPreferencesKey("home_drawer_groups")
         val barCover = booleanPreferencesKey("bar_cover")
         val barPanel = booleanPreferencesKey("bar_panel")
         val barSeconds = booleanPreferencesKey("bar_seconds")
@@ -150,6 +151,7 @@ class SettingsStore(context: Context) {
             homeCardStyle = this[K.homeCardStyle]?.let { n -> HomeDockStyle.entries.firstOrNull { it.name == n } } ?: d.homeCardStyle,
             homeRenames = this[K.homeRenames] ?: d.homeRenames,
             homeIconLooks = this[K.homeIconLooks] ?: d.homeIconLooks,
+            homeDrawerGroups = this[K.homeDrawerGroups] ?: d.homeDrawerGroups,
             barCover = this[K.barCover] ?: d.barCover,
             barPanel = this[K.barPanel] ?: d.barPanel,
             barSeconds = this[K.barSeconds] ?: d.barSeconds,
@@ -189,7 +191,7 @@ class SettingsStore(context: Context) {
         s.homeDock?.let { this[K.homeDock] = it } ?: remove(K.homeDock)
         s.homeLayout?.let { this[K.homeLayout] = it } ?: remove(K.homeLayout)
         this[K.homeIconStyle] = s.homeIconStyle.name; this[K.homeMotion] = s.homeMotion.name
-        this[K.homeCardStyle] = s.homeCardStyle.name; this[K.homeRenames] = s.homeRenames; this[K.homeIconLooks] = s.homeIconLooks; this[K.barCover] = s.barCover
+        this[K.homeCardStyle] = s.homeCardStyle.name; this[K.homeRenames] = s.homeRenames; this[K.homeIconLooks] = s.homeIconLooks; this[K.homeDrawerGroups] = s.homeDrawerGroups; this[K.barCover] = s.barCover
         this[K.barPanel] = s.barPanel
         this[K.barSeconds] = s.barSeconds
         this[K.barDate] = s.barDate

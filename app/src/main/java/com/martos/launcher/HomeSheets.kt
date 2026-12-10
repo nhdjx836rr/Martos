@@ -1,5 +1,7 @@
 package com.martos.launcher
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.animateDpAsState
@@ -129,14 +131,18 @@ private fun <T> TileRow(options: List<T>, selected: T, label: (T) -> String?, on
 /** Todo lo del inicio en una hoja, con dibujos de cómo queda cada opción (no nombres). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CustomizeSheet(s: IslandSettings, repo: LauncherRepository, sampleKey: String?, onUpdate: ((IslandSettings) -> IslandSettings) -> Unit, onReset: () -> Unit) {
+fun CustomizeSheet(s: IslandSettings, repo: LauncherRepository, sampleKeys: List<String>, onUpdate: ((IslandSettings) -> IslandSettings) -> Unit, onReset: () -> Unit) {
     val accent = Color(s.homeAccentArgb)
+    val sampleKey = sampleKeys.firstOrNull()
     SheetTitle("Personalizar")
+    // Tu inicio en pequeño: cada cambio se ve aquí al momento, antes de cerrar.
+    HomePreview(s, repo, sampleKeys)
     // Un icono de muestra (el primero del dock) pintado con cada opción, tal cual quedaría.
     @Composable fun Sample(o: IslandSettings, size: Int = 44) {
         if (sampleKey != null) AppIconImage(repo, sampleKey, o.copy(homeIconLooks = ""), size)
         else Box(Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.3f).dp)).background(Color.White.copy(alpha = 0.4f)))
     }
+    SheetSection("Iconos")
     SheetLabel("Forma")
     TileRow(HomeIconShape.entries, s.homeIconShape, { it.label }, { v -> onUpdate { it.copy(homeIconShape = v) } }) { v -> Sample(s.copy(homeIconShape = v)) }
     SheetLabel("Estilo")
@@ -145,6 +151,7 @@ fun CustomizeSheet(s: IslandSettings, repo: LauncherRepository, sampleKey: Strin
     TileRow(listOf(48, 60, 72), listOf(48, 60, 72).minBy { kotlin.math.abs(it - s.homeIconSizeDp) }, { null }, { v -> onUpdate { it.copy(homeIconSizeDp = v) } }, height = 96) { v ->
         Sample(s, (v * 0.8f).toInt())
     }
+    SheetSection("Inicio")
     SheetLabel("Columnas")
     TileRow((3..6).toList(), s.homeColumns, { null }, { n -> onUpdate { it.copy(homeColumns = n) } }, height = 64) { n ->
         SizeGlyph(n, 2, n, 2, Modifier.size(width = 44.dp, height = 24.dp))
@@ -165,18 +172,22 @@ fun CustomizeSheet(s: IslandSettings, repo: LauncherRepository, sampleKey: Strin
             )
         }
     }
+    SheetSection("Fondo y cristal")
+    SheetLabel("Fondo de pantalla")
+    WallpaperPicker()
     SheetLabel("Fondo de los widgets")
     TileRow(HomeDockStyle.entries, s.homeCardStyle, { null }, { v -> onUpdate { it.copy(homeCardStyle = v) } }, height = 74) { v ->
-        Box(Modifier.size(width = 54.dp, height = 40.dp).glass(v, RoundedCornerShape(12.dp)).border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(12.dp)))
+        Box(Modifier.size(width = 54.dp, height = 40.dp).glass(v, 12.dp).border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(12.dp)))
     }
     SheetLabel("Dock")
     TileRow(HomeDockStyle.entries, s.homeDockStyle, { null }, { v -> onUpdate { it.copy(homeDockStyle = v) } }, height = 74) { v ->
         Box(
-            Modifier.size(width = 66.dp, height = 28.dp).glass(v, RoundedCornerShape(14.dp))
+            Modifier.size(width = 66.dp, height = 28.dp).glass(v, 14.dp)
                 .border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) { Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(4) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.85f))) } } }
     }
+    SheetSection("Color y movimiento")
     SheetLabel("Color")
     SwatchRow(IslandSettings.VOLUME_COLORS, s.homeAccentArgb) { c -> onUpdate { it.copy(homeAccentArgb = c) } }
     SheetLabel("Animaciones")
@@ -295,8 +306,101 @@ fun WidgetSheet(w: HomeItem.Widget, s: IslandSettings, onResize: (Int, Int) -> U
     }
     SheetLabel("Fondo")
     TileRow(HomeDockStyle.entries, s.homeCardStyle, { null }, { v -> onUpdate { it.copy(homeCardStyle = v) } }, height = 70) { v ->
-        Box(Modifier.size(width = 50.dp, height = 36.dp).glass(v, RoundedCornerShape(11.dp)).border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(11.dp)))
+        Box(Modifier.size(width = 50.dp, height = 36.dp).glass(v, 11.dp).border(if (v == HomeDockStyle.NONE) 1.dp else 0.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(11.dp)))
     }
     Spacer(Modifier.height(4.dp))
     SheetButton("Quitar widget", color = Red, onClick = onRemove)
+}
+
+
+/**
+ * Fondo de pantalla: el del móvil o una foto tuya (selector de fotos de Android, sin permisos).
+ * Con foto propia el cristal líquido refleja y dobla tu fondo de verdad.
+ */
+@Composable
+private fun WallpaperPicker() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val backdrop by BackdropRepo.state.collectAsState()
+    val bounds = remember { (ctx as? android.app.Activity)?.windowManager?.currentWindowMetrics?.bounds }
+    val w = bounds?.width() ?: ctx.resources.displayMetrics.widthPixels
+    val h = bounds?.height() ?: ctx.resources.displayMetrics.heightPixels
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch { BackdropRepo.setPhoto(ctx, uri, w, h) }
+    }
+    val own = backdrop?.photo != null
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.weight(1f)) {
+            PreviewTile(!own, Modifier.fillMaxWidth().height(110.dp), "Del móvil", onClick = { if (own) scope.launch { BackdropRepo.clearPhoto(ctx, w, h) } }) {
+                Box(Modifier.size(width = 50.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 30.dp, height = 7.dp).liquidGlass(4.dp))
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            PreviewTile(own, Modifier.fillMaxWidth().height(110.dp), if (own) "Tu foto" else "Elegir foto", onClick = {
+                pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) {
+                val photo = backdrop?.photo
+                if (photo != null) androidx.compose.foundation.Image(
+                    photo, null, Modifier.size(width = 50.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                ) else Text("+", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
+            }
+        }
+    }
+    if (backdrop == null) Text(
+        "Tu móvil no deja a otras apps ver el fondo: elige una foto para que el cristal líquido la refleje.",
+        color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp,
+    )
+}
+
+
+/** Título de grupo dentro de Personalizar: separa iconos, inicio, fondo y color. */
+@Composable
+private fun SheetSection(text: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = Sora)
+        Box(Modifier.padding(start = 12.dp).weight(1f).height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+    }
+}
+
+/**
+ * Vista previa en directo del inicio: fondo, reloj, iconos con su forma, estilo, tamaño y nombres,
+ * y el dock con su cristal. Los cambios se animan con el muelle elegido.
+ */
+@Composable
+private fun HomePreview(s: IslandSettings, repo: LauncherRepository, keys: List<String>) {
+    val backdrop by BackdropRepo.state.collectAsState()
+    val spring = androidx.compose.animation.core.spring<Float>(s.homeMotion.damping, s.homeMotion.stiffness)
+    val icon by androidx.compose.animation.core.animateFloatAsState(s.homeIconSizeDp * 0.5f, spring, label = "icon")
+    val cols = s.homeColumns.coerceIn(3, 6)
+    Box(
+        Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(28.dp))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3A3F66), Color(0xFF1B1D2E)))),
+    ) {
+        backdrop?.photo?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+        Column(Modifier.fillMaxSize().padding(14.dp)) {
+            if (s.homeClockStyle != HomeClockStyle.HIDDEN) Text(
+                "9:41", color = Color.White, fontSize = 34.sp, fontFamily = Sora, letterSpacing = (-1).sp,
+                fontWeight = if (s.homeClockStyle == HomeClockStyle.BOLD) FontWeight.ExtraBold else FontWeight.Light,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = if (s.homeClockStyle == HomeClockStyle.CENTER) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
+            )
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                keys.drop(4).take(cols).forEach { k ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(icon.dp), contentAlignment = Alignment.Center) { AppIconImage(repo, k, s, s.homeIconSizeDp / 2) }
+                        if (s.homeLabels) Box(Modifier.padding(top = 4.dp).size(width = 22.dp, height = 3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.75f)))
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().height(50.dp).glass(s.homeDockStyle, 22.dp).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+            ) { keys.take(4).forEach { k -> AppIconImage(repo, k, s, 30) } }
+        }
+    }
 }

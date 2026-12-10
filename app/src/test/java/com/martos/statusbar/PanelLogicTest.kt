@@ -8,16 +8,29 @@ import org.junit.Test
 class PanelLogicTest {
     private val sys = ShadeDetector.TYPE_SYSTEM
 
-    @Test fun bigSystemWindowMeansShadeOpen() {
-        assertTrue(ShadeDetector.shadeOpen(listOf(Win(sys, 1800)), screenH = 2400))
+    private val ui = "com.android.systemui"
+
+    @Test fun systemUiPanelFromTheTopMeansShadeOpen() {
+        assertTrue(ShadeDetector.shadeOpen(listOf(Win(sys, 0, 1800, ui)), screenH = 2400))
     }
 
     @Test fun collapsedStatusBarIsNotShade() {
-        assertFalse(ShadeDetector.shadeOpen(listOf(Win(sys, 80)), screenH = 2400))
+        assertFalse(ShadeDetector.shadeOpen(listOf(Win(sys, 0, 80, ui)), screenH = 2400))
     }
 
     @Test fun appsAndOverlaysDoNotCount() {
-        assertFalse(ShadeDetector.shadeOpen(listOf(Win(1, 2400), Win(4, 2400)), screenH = 2400))
+        assertFalse(ShadeDetector.shadeOpen(listOf(Win(1, 0, 2400, "com.android.chrome"), Win(4, 0, 2400, ui)), screenH = 2400))
+    }
+
+    // La barra se iba en algunas apps: cualquier ventana grande "del sistema" contaba como panel bajado.
+    @Test fun bigSystemWindowOfAnotherAppIsNotShade() {
+        assertFalse(ShadeDetector.shadeOpen(listOf(Win(sys, 0, 2400, "com.samsung.android.app.cocktailbarservice")), screenH = 2400))
+        assertFalse(ShadeDetector.shadeOpen(listOf(Win(sys, 0, 2400, null)), screenH = 2400))
+    }
+
+    @Test fun systemUiWindowNotFromTheTopIsNotShade() {
+        // El volumen o un diálogo del sistema: grandes, pero no empiezan arriba.
+        assertFalse(ShadeDetector.shadeOpen(listOf(Win(sys, 600, 1200, ui)), screenH = 2400))
     }
 
     @Test fun panelFollowsFinger() {

@@ -24,8 +24,8 @@ object Glyphs {
     const val BODY = 0.66f
 
     /** Ancho de cada icono de la barra respecto al alto de su caja (mismo cálculo que el dibujo). */
-    const val WIFI_W = BODY / 0.97f * 1.5f
-    const val CELL_W = BODY * 1.24f
+    const val WIFI_W = BODY / 1.04f * 1.5f
+    const val CELL_W = BODY * 1.35f
     const val VIBRATE_W = BODY * 1.9f
     const val BELL_W = BODY
 
@@ -35,19 +35,19 @@ object Glyphs {
      */
     fun DrawScope.wifi(lit: Float, tint: Color) {
         val hh = size.height * BODY
-        val r = min(hh / 0.97f, size.width / 1.5f)
-        val c = Offset(size.width / 2, size.height / 2 + r * 0.97f / 2)
-        val t = r * 0.19f
-        fun col(step: Int) = tint.copy(alpha = tint.alpha * (0.3f + 0.7f * (lit - step + 1).coerceIn(0f, 1f)))
-        val r0 = r * 0.36f
+        val r = min(hh / 1.04f, size.width / 1.5f)
+        val c = Offset(size.width / 2, size.height / 2 + r * 1.0f / 2)
+        val t = r * 0.21f
+        fun col(step: Int) = tint.copy(alpha = tint.alpha * (0.32f + 0.68f * (lit - step + 1).coerceIn(0f, 1f)))
+        val r0 = r * 0.32f
         val dot = Path().apply {
-            moveTo(c.x, c.y - r * 0.04f)
+            moveTo(c.x, c.y - r * 0.07f)
             arcTo(Rect(c, r0), 225f, 90f, false)
             close()
         }
         drawPath(dot, col(1))
-        drawPath(dot, col(1), style = Stroke(r * 0.08f, join = StrokeJoin.Round)) // puntas suaves
-        listOf(0.62f, 0.9f).forEachIndexed { i, k ->
+        drawPath(dot, col(1), style = Stroke(r * 0.14f, join = StrokeJoin.Round)) // puntas redonditas
+        listOf(0.6f, 0.93f).forEachIndexed { i, k ->
             val rr = r * k
             val capDeg = ((t / 2) / rr * 180f / PI).toFloat()
             drawArc(
@@ -60,16 +60,16 @@ object Glyphs {
     /** Cobertura: cuatro barras redondeadas, [bars] de 0 a 1 cada una (lo que está encendido). */
     fun DrawScope.cell(bars: List<Float>, tint: Color) {
         val hh = size.height * BODY
-        val bw = hh * 0.22f
-        val gap = hh * 0.12f
+        val bw = hh * 0.24f
+        val gap = hh * 0.13f
         val x0 = (size.width - (4 * bw + 3 * gap)) / 2
         val bottom = size.height / 2 + hh / 2
         for (i in 0 until 4) {
-            val h = hh * (0.4f + 0.2f * i)
+            val h = hh * (0.34f + 0.22f * i)
             val x = x0 + i * (bw + gap)
-            drawRoundRect(tint.copy(alpha = tint.alpha * 0.3f), Offset(x, bottom - h), Size(bw, h), CornerRadius(bw * 0.4f))
+            drawRoundRect(tint.copy(alpha = tint.alpha * 0.32f), Offset(x, bottom - h), Size(bw, h), CornerRadius(bw * 0.5f))
             val fh = h * bars.getOrElse(i) { 0f }
-            if (fh > 0.5f) drawRoundRect(tint, Offset(x, bottom - fh), Size(bw, fh), CornerRadius(bw * 0.4f))
+            if (fh > 0.5f) drawRoundRect(tint, Offset(x, bottom - fh), Size(bw, fh), CornerRadius(bw * 0.5f))
         }
     }
 
@@ -122,7 +122,7 @@ object Glyphs {
         val mx = size.width / 2
         val cy = size.height / 2
         drawRoundRect(
-            tint, Offset(mx - pw / 2 + sw / 2, cy - hh / 2 + sw / 2), Size(pw - sw, hh - sw), CornerRadius(pw * 0.22f),
+            tint, Offset(mx - pw / 2 + sw / 2, cy - hh / 2 + sw / 2), Size(pw - sw, hh - sw), CornerRadius(pw * 0.26f),
             style = Stroke(sw),
         )
         listOf(0.42f to 0.5f, 0.7f to 0.3f).forEach { (dx, k) ->
