@@ -65,6 +65,20 @@ class SettingsStore(context: Context) {
         val volHide = longPreferencesKey("vol_hide")
         val volPresses = intPreferencesKey("vol_presses")
         val mediaColor = longPreferencesKey("media_color")
+        val barEnabled = booleanPreferencesKey("bar_enabled")
+        val barSeconds = booleanPreferencesKey("bar_seconds")
+        val barDate = booleanPreferencesKey("bar_date")
+        val barBatteryPercent = booleanPreferencesKey("bar_battery_percent")
+        val barNotifIcons = booleanPreferencesKey("bar_notif_icons")
+        val barWifi = booleanPreferencesKey("bar_wifi")
+        val barCell = booleanPreferencesKey("bar_cell")
+        val barRinger = booleanPreferencesKey("bar_ringer")
+        val hideHeadsUp = booleanPreferencesKey("hide_heads_up")
+        val barColorArgb = longPreferencesKey("bar_color_argb")
+        val barIconColorArgb = longPreferencesKey("bar_icon_color_argb")
+        val barTextSp = intPreferencesKey("bar_text_sp")
+        val barMaxNotifIcons = intPreferencesKey("bar_max_notif_icons")
+        val barSidePaddingDp = intPreferencesKey("bar_side_padding_dp")
     }
 
     private fun Preferences.toSettings(): IslandSettings {
@@ -101,6 +115,20 @@ class SettingsStore(context: Context) {
             volumeHideMs = this[K.volHide] ?: d.volumeHideMs,
             volumePresses = this[K.volPresses] ?: d.volumePresses,
             mediaColorArgb = this[K.mediaColor] ?: d.mediaColorArgb,
+            barEnabled = this[K.barEnabled] ?: d.barEnabled,
+            barSeconds = this[K.barSeconds] ?: d.barSeconds,
+            barDate = this[K.barDate] ?: d.barDate,
+            barBatteryPercent = this[K.barBatteryPercent] ?: d.barBatteryPercent,
+            barNotifIcons = this[K.barNotifIcons] ?: d.barNotifIcons,
+            barWifi = this[K.barWifi] ?: d.barWifi,
+            barCell = this[K.barCell] ?: d.barCell,
+            barRinger = this[K.barRinger] ?: d.barRinger,
+            hideHeadsUp = this[K.hideHeadsUp] ?: d.hideHeadsUp,
+            barColorArgb = this[K.barColorArgb] ?: d.barColorArgb,
+            barIconColorArgb = this[K.barIconColorArgb] ?: d.barIconColorArgb,
+            barTextSp = this[K.barTextSp] ?: d.barTextSp,
+            barMaxNotifIcons = this[K.barMaxNotifIcons] ?: d.barMaxNotifIcons,
+            barSidePaddingDp = this[K.barSidePaddingDp] ?: d.barSidePaddingDp,
         )
     }
 
@@ -117,5 +145,19 @@ class SettingsStore(context: Context) {
         this[K.volLeft] = s.volumeLeft; this[K.volPct] = s.showPercent; this[K.volIcon] = s.volumeShowIcon; this[K.volHide] = s.volumeHideMs
         this[K.volPresses] = s.volumePresses
         this[K.mediaColor] = s.mediaColorArgb
+        this[K.barEnabled] = s.barEnabled
+        this[K.barSeconds] = s.barSeconds
+        this[K.barDate] = s.barDate
+        this[K.barBatteryPercent] = s.barBatteryPercent
+        this[K.barNotifIcons] = s.barNotifIcons
+        this[K.barWifi] = s.barWifi
+        this[K.barCell] = s.barCell
+        this[K.barRinger] = s.barRinger
+        this[K.hideHeadsUp] = s.hideHeadsUp
+        this[K.barColorArgb] = s.barColorArgb
+        this[K.barIconColorArgb] = s.barIconColorArgb
+        this[K.barTextSp] = s.barTextSp
+        this[K.barMaxNotifIcons] = s.barMaxNotifIcons
+        this[K.barSidePaddingDp] = s.barSidePaddingDp
     }
 }

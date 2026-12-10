@@ -49,6 +49,22 @@ data class IslandSettings(
     val volumeHideMs: Long = 2000,
     /** Pulsaciones para ir de silencio a tope. */
     val volumePresses: Int = 15,
+    // Barra de arriba de Martos
+    val barEnabled: Boolean = true,
+    val barColorArgb: Long = 0xFF000000,
+    val barIconColorArgb: Long = 0xFFFFFFFF,
+    val barTextSp: Int = 13,
+    val barSeconds: Boolean = false,
+    val barDate: Boolean = false,
+    val barBatteryPercent: Boolean = true,
+    val barNotifIcons: Boolean = true,
+    val barMaxNotifIcons: Int = 4,
+    val barWifi: Boolean = true,
+    val barCell: Boolean = true,
+    val barRinger: Boolean = true,
+    val barSidePaddingDp: Int = 16,
+    /** Pospone un instante los mensajes para que no salga la ventanita de Android (salen en la isla). */
+    val hideHeadsUp: Boolean = true,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),
@@ -63,6 +79,9 @@ data class IslandSettings(
         volumeLengthDp = volumeLengthDp.coerceIn(140, 300),
         volumeHideMs = volumeHideMs.coerceIn(1000, 6000),
         volumePresses = volumePresses.coerceIn(5, 25),
+        barTextSp = barTextSp.coerceIn(10, 18),
+        barMaxNotifIcons = barMaxNotifIcons.coerceIn(0, 8),
+        barSidePaddingDp = barSidePaddingDp.coerceIn(4, 32),
     )
 
     /** Ancho de la isla compacta: nunca sale de la zona segura entre la hora y los iconos. */

@@ -42,4 +42,19 @@ class IslandSettingsTest {
         org.junit.Assert.assertEquals(0xFFFFFFFF, IslandSettings().mediaColorArgb)
         org.junit.Assert.assertEquals(true, IslandSettings.MEDIA_COLORS.any { it.second == 0xFFA99CFF })
     }
+
+    @Test fun top_bar_defaults() {
+        val d = IslandSettings()
+        assertEquals(true, d.barEnabled)
+        assertEquals(0xFF000000, d.barColorArgb)
+        assertEquals(4, d.barMaxNotifIcons)
+        assertEquals(true, d.hideHeadsUp)
+    }
+
+    @Test fun top_bar_values_are_clamped() {
+        val c = IslandSettings(barTextSp = 99, barMaxNotifIcons = -3, barSidePaddingDp = 100).clamped()
+        assertEquals(18, c.barTextSp)
+        assertEquals(0, c.barMaxNotifIcons)
+        assertEquals(32, c.barSidePaddingDp)
+    }
 }
