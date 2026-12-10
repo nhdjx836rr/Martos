@@ -15,6 +15,12 @@ object StatusBarLayout {
     fun available(screenWidthDp: Float, paddingDp: Float, islandLeft: Float, islandRight: Float, leftSide: Boolean): Float =
         (if (leftSide) islandLeft - paddingDp else screenWidthDp - paddingDp - islandRight) - GAP_DP
 
+    /** Por debajo de esto una píldora no cabe nada: mejor que desaparezca a que quede una rayita. */
+    const val MIN_PILL_DP = 28f
+
+    /** Ancho de la píldora de un lado: llena el sitio hasta la isla y se esfuma si no queda sitio. */
+    fun pillWidth(availableDp: Float): Float = if (availableDp < MIN_PILL_DP) 0f else availableDp
+
     fun fit(availableDp: Float, fullDp: Float, compactDp: Float): SideFit =
         SideFit(full = fullDp <= availableDp, compact = compactDp <= availableDp)
 }

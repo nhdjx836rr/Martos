@@ -40,6 +40,9 @@ object IslandIcons {
     val Record = fill("record", "M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z")
     val Flashlight = stroke("flash", "M8 2h8l-1 6H9z", "M9 8h6v12a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z", "M12 13v2")
     val Silent = stroke("silent", "M13.7 21a2 2 0 0 1-3.4 0", "M18 8a6 6 0 0 0-9.3-5", "M6 8c0 7-3 9-3 9h14", "M2 2l20 20")
+    /** Versiones gorditas para la barra de arriba. */
+    val SilentBold = stroke("silent_b", "M13.7 21a2 2 0 0 1-3.4 0", "M18 8a6 6 0 0 0-9.3-5", "M6 8c0 7-3 9-3 9h14", "M2 2l20 20", width = 3.2f)
+    val VibrateBold = stroke("vibrate_b", "M8 4h8v16H8z", "M4 8v8", "M20 8v8", width = 3.2f)
     val Vibrate = stroke("vibrate", "M8 4h8v16H8z", "M4 8v8", "M20 8v8")
     val Headphones = stroke("headphones", "M3 18v-6a9 9 0 0 1 18 0v6", "M21 19a2 2 0 0 1-2 2h-1v-6h3z", "M3 19a2 2 0 0 0 2 2h1v-6H3z")
 

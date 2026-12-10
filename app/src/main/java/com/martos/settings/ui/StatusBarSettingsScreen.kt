@@ -64,11 +64,12 @@ fun StatusBarSettingsScreen(
         Text("Barra y avisos", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Section("Barra de arriba") {
             SwitchRow("Usar la barra de Martos", settings.barEnabled) { v -> onChange { it.copy(barEnabled = v) } }
-            Text("Martos dibuja la hora y los iconos. Cuando la isla se abre, lo que taparía se aparta con un fundido.", style = MaterialTheme.typography.bodySmall)
+            SwitchRow("Estilo píldoras (apagado: barra entera)", settings.barPills) { v -> onChange { it.copy(barPills = v) } }
+            Text("Martos dibuja la hora y los iconos. Cuando la isla se abre, las píldoras se encogen y lo que no cabe se desvanece.", style = MaterialTheme.typography.bodySmall)
         }
         BarPreview(settings)
         Section("Colores") {
-            Text("Fondo", style = MaterialTheme.typography.labelLarge)
+            Text(if (settings.barPills) "Píldoras" else "Fondo", style = MaterialTheme.typography.labelLarge)
             Swatches(listOf("Negro" to 0xFF000000L) + IslandSettings.PALETTE.drop(1) + ("Blanco" to 0xFFFFFFFFL), settings.barColorArgb) { c -> onChange { it.copy(barColorArgb = c) } }
             Text("Iconos y hora", style = MaterialTheme.typography.labelLarge)
             Swatches(listOf("Negro" to 0xFF000000L) + IslandSettings.VOLUME_COLORS, settings.barIconColorArgb) { c -> onChange { it.copy(barIconColorArgb = c) } }

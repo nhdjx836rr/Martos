@@ -38,4 +38,18 @@ class StatusBarLayoutTest {
         assertEquals(true, StatusBarLayout.fit(a, 80f, 40f).compact)
         assertEquals(false, StatusBarLayout.fit(a - 1f, 80f, 40f).compact)
     }
+
+    @Test fun pill_fills_the_room_up_to_the_island() {
+        val a = StatusBarLayout.available(w, 8f, islandLeft = 134f, islandRight = 266f, leftSide = true)
+        assertEquals(a, StatusBarLayout.pillWidth(a), 0.001f)
+    }
+
+    @Test fun pill_vanishes_when_the_island_takes_the_whole_width() {
+        val a = StatusBarLayout.available(w, 8f, islandLeft = 15f, islandRight = 385f, leftSide = true)
+        assertEquals(0f, StatusBarLayout.pillWidth(a), 0.001f)
+    }
+
+    @Test fun pill_too_thin_to_hold_anything_vanishes_instead_of_showing_a_sliver() {
+        assertEquals(0f, StatusBarLayout.pillWidth(StatusBarLayout.MIN_PILL_DP - 1f), 0.001f)
+    }
 }

@@ -49,6 +49,8 @@ class IslandSettingsTest {
         assertEquals(0xFF000000, d.barColorArgb)
         assertEquals(4, d.barMaxNotifIcons)
         assertEquals(true, d.hideHeadsUp)
+        assertEquals(true, d.barPills)
+        assertEquals(8, d.barSidePaddingDp)
     }
 
     @Test fun top_bar_values_are_clamped() {

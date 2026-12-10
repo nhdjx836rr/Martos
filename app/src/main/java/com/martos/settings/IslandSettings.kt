@@ -51,6 +51,8 @@ data class IslandSettings(
     val volumePresses: Int = 15,
     // Barra de arriba de Martos
     val barEnabled: Boolean = true,
+    /** Píldoras a cada lado de la isla (apagado: barra entera de lado a lado). */
+    val barPills: Boolean = true,
     val barColorArgb: Long = 0xFF000000,
     val barIconColorArgb: Long = 0xFFFFFFFF,
     val barTextSp: Int = 13,
@@ -62,7 +64,7 @@ data class IslandSettings(
     val barWifi: Boolean = true,
     val barCell: Boolean = true,
     val barRinger: Boolean = true,
-    val barSidePaddingDp: Int = 16,
+    val barSidePaddingDp: Int = 8,
     /** Pospone un instante los mensajes para que no salga la ventanita de Android (salen en la isla). */
     val hideHeadsUp: Boolean = true,
 ) {

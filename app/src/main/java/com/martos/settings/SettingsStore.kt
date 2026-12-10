@@ -66,6 +66,7 @@ class SettingsStore(context: Context) {
         val volPresses = intPreferencesKey("vol_presses")
         val mediaColor = longPreferencesKey("media_color")
         val barEnabled = booleanPreferencesKey("bar_enabled")
+        val barPills = booleanPreferencesKey("bar_pills")
         val barSeconds = booleanPreferencesKey("bar_seconds")
         val barDate = booleanPreferencesKey("bar_date")
         val barBatteryPercent = booleanPreferencesKey("bar_battery_percent")
@@ -116,6 +117,7 @@ class SettingsStore(context: Context) {
             volumePresses = this[K.volPresses] ?: d.volumePresses,
             mediaColorArgb = this[K.mediaColor] ?: d.mediaColorArgb,
             barEnabled = this[K.barEnabled] ?: d.barEnabled,
+            barPills = this[K.barPills] ?: d.barPills,
             barSeconds = this[K.barSeconds] ?: d.barSeconds,
             barDate = this[K.barDate] ?: d.barDate,
             barBatteryPercent = this[K.barBatteryPercent] ?: d.barBatteryPercent,
@@ -146,6 +148,7 @@ class SettingsStore(context: Context) {
         this[K.volPresses] = s.volumePresses
         this[K.mediaColor] = s.mediaColorArgb
         this[K.barEnabled] = s.barEnabled
+        this[K.barPills] = s.barPills
         this[K.barSeconds] = s.barSeconds
         this[K.barDate] = s.barDate
         this[K.barBatteryPercent] = s.barBatteryPercent
