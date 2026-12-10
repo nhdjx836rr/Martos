@@ -30,7 +30,11 @@ android {
         }
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        // La APK que se publica es "release": sin el modo depuración, Compose va muchísimo más fluido.
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
         if (keystore != null) {
             getByName("debug") { signingConfig = signingConfigs.getByName("martos") }
             getByName("release") { signingConfig = signingConfigs.getByName("martos") }
@@ -59,6 +63,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.compose.tooling.preview)
+    // Instala los perfiles de arranque de Compose: menos tirones la primera vez que se abre cada pantalla.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
 }

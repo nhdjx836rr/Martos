@@ -65,6 +65,8 @@ fun StatusBarSettingsScreen(
         Section("Barra de arriba") {
             SwitchRow("Usar la barra de Martos", settings.barEnabled) { v -> onChange { it.copy(barEnabled = v) } }
             SwitchRow("Estilo píldoras (apagado: barra entera)", settings.barPills) { v -> onChange { it.copy(barPills = v) } }
+            SwitchRow("Tapar la barra de Android", settings.barCover) { v -> onChange { it.copy(barCover = v) } }
+            Text("Pinta una franja negra detrás de la barra de Martos para que no asomen los iconos de Android en ninguna app.", style = MaterialTheme.typography.bodySmall)
             Text("Martos dibuja la hora y los iconos. Cuando la isla se abre, las píldoras se encogen y lo que no cabe se desvanece.", style = MaterialTheme.typography.bodySmall)
         }
         BarPreview(settings)

@@ -3,18 +3,15 @@ package com.martos.settings.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,9 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.martos.settings.HomeClockStyle
-import com.martos.settings.HomeDockStyle
-import com.martos.settings.HomeIconShape
 import com.martos.settings.IslandSettings
 
 /** Inicio (el launcher de Martos): ponerlo como pantalla de inicio y cambiar cómo se ve. */
@@ -59,27 +53,13 @@ fun HomeSettingsScreen(
             }
             Text("Desliza hacia arriba para ver todas tus apps, y hacia abajo para las notificaciones. Mantén pulsada una app para fijarla o ponerla en el dock.", style = MaterialTheme.typography.bodySmall)
         }
-        Section("Iconos") {
-            Text("Forma", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HomeIconShape.entries.forEach { v -> FilterChip(settings.homeIconShape == v, { onChange { it.copy(homeIconShape = v) } }, { Text(v.label) }) }
-            }
-            SliderRow("Tamaño", settings.homeIconSizeDp, 40f..72f, suffix = " dp") { v -> onChange { it.copy(homeIconSizeDp = v) } }
-            SliderRow("Columnas", settings.homeColumns, 3f..6f) { v -> onChange { it.copy(homeColumns = v) } }
-            SwitchRow("Nombres debajo", settings.homeLabels) { v -> onChange { it.copy(homeLabels = v) } }
-        }
-        Section("Reloj") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HomeClockStyle.entries.forEach { v -> FilterChip(settings.homeClockStyle == v, { onChange { it.copy(homeClockStyle = v) } }, { Text(v.label) }) }
-            }
-            Text("Color de la fecha", style = MaterialTheme.typography.labelLarge)
-            Swatches(IslandSettings.VOLUME_COLORS, settings.homeAccentArgb) { c -> onChange { it.copy(homeAccentArgb = c) } }
-        }
-        Section("Dock") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HomeDockStyle.entries.forEach { v -> FilterChip(settings.homeDockStyle == v, { onChange { it.copy(homeDockStyle = v) } }, { Text(v.label) }) }
-            }
-            OutlinedButton(onClick = { onChange { it.copy(homeDock = null) } }, modifier = Modifier.fillMaxWidth()) { Text("Volver al dock de siempre") }
+        Section("Cómo se edita") {
+            Text(
+                "Todo se cambia desde el propio inicio: mantén pulsado un hueco vacío y todo empieza a temblar. " +
+                    "Arrastra apps y widgets para moverlos, estira los widgets (también el reloj) desde su esquina, quita cosas con el \"–\", " +
+                    "añade widgets con el \"+\" y toca \"Personalizar\" para iconos, colores, dock y animaciones.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         Spacer(Modifier.height(40.dp))
     }

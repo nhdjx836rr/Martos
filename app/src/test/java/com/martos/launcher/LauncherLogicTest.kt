@@ -51,3 +51,13 @@ class LauncherLogicTest {
         assertEquals(HomeGesture.DRAWER, HomeGesture.classify(dragDp = -20f, velocityDpS = -1500f))
     }
 }
+
+class RenamesTest {
+    @org.junit.Test fun setAndClear() {
+        var s = Renames.set("", "a/.A", " Mi app ")
+        s = Renames.set(s, "b/.B", "Otra")
+        org.junit.Assert.assertEquals(mapOf("a/.A" to "Mi app", "b/.B" to "Otra"), Renames.decode(s))
+        s = Renames.set(s, "a/.A", "  ")
+        org.junit.Assert.assertEquals(mapOf("b/.B" to "Otra"), Renames.decode(s))
+    }
+}

@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.martos.ui.HighRefresh.apply(window)
         setContent {
             MartosTheme {
                 Surface(Modifier.fillMaxSize()) {

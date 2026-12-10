@@ -42,6 +42,7 @@ class MediaSource(private val context: Context) {
         current?.unregisterCallback(callback)
         current = null
         repo.remove("media")
+        com.martos.launcher.NowPlaying.media.value = null
     }
 
     private fun sessions(): List<MediaController> = runCatching { manager.getActiveSessions(component) }.getOrDefault(emptyList())
@@ -78,7 +79,7 @@ class MediaSource(private val context: Context) {
     }
 
     private fun publish() {
-        val c = current ?: run { repo.remove("media"); return }
+        val c = current ?: run { repo.remove("media"); com.martos.launcher.NowPlaying.media.value = null; return }
         val meta = c.metadata
         val state = c.playbackState
         val t = c.transportControls
@@ -97,6 +98,7 @@ class MediaSource(private val context: Context) {
                 ?: System.currentTimeMillis(),
             onOpen = { open(c) },
         )
+        com.martos.launcher.NowPlaying.media.value = activity as? com.martos.island.model.IslandActivity.Media
         if (activity == null) repo.remove("media") else repo.upsert(activity)
     }
 }

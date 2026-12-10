@@ -62,7 +62,13 @@ class IslandSettingsTest {
 
     @Test fun home_defaults() {
         val d = IslandSettings()
-        assertEquals(56, d.homeIconSizeDp)
+        assertEquals(60, d.homeIconSizeDp)
+        assertEquals(null, d.homeLayout)
+        assertEquals(HomeIconStyle.ORIGINAL, d.homeIconStyle)
+        assertEquals(HomeMotion.BOUNCY, d.homeMotion)
+        assertEquals(HomeDockStyle.GLASS, d.homeCardStyle)
+        assertEquals("", d.homeRenames)
+        assertEquals(true, d.barCover)
         assertEquals(HomeIconShape.SQUIRCLE, d.homeIconShape)
         assertEquals(4, d.homeColumns)
         assertEquals(null, d.homeDock)
@@ -71,7 +77,7 @@ class IslandSettingsTest {
 
     @Test fun home_values_are_clamped() {
         val c = IslandSettings(homeIconSizeDp = 200, homeColumns = 1).clamped()
-        assertEquals(72, c.homeIconSizeDp)
+        assertEquals(76, c.homeIconSizeDp)
         assertEquals(3, c.homeColumns)
     }
 }

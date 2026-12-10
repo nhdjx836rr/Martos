@@ -12,6 +12,14 @@ enum class HomeClockStyle(val label: String) { LIGHT("Fino"), BOLD("Grueso"), CE
 
 enum class HomeDockStyle(val label: String) { GLASS("Cristal"), DARK("Oscuro"), NONE("Sin fondo") }
 
+/** Cómo se pintan los iconos: tal cual, tintados con tu color (iconos temáticos) o en blanco y negro. */
+enum class HomeIconStyle(val label: String) { ORIGINAL("Original"), THEMED("Tintados"), MONO("Blanco y negro") }
+
+/** Las animaciones del inicio: muelle con rebote, suaves o rápidas. */
+enum class HomeMotion(val label: String, val damping: Float, val stiffness: Float) {
+    BOUNCY("Con rebote", 0.68f, 420f), SMOOTH("Suaves", 1f, 260f), FAST("Rápidas", 0.85f, 900f),
+}
+
 enum class VolumeStyle(val label: String) {
     ISLAND("Isla"), PILL("Píldora"), LINE("Línea"), CARD("Tarjeta"), RING("Anillo"), SEG("Segmentos"), BOTTOM("Abajo"), NEON("Neón"),
 }
@@ -74,7 +82,7 @@ data class IslandSettings(
     /** Pospone un instante los mensajes para que no salga la ventanita de Android (salen en la isla). */
     val hideHeadsUp: Boolean = true,
     // Pantalla de inicio (launcher)
-    val homeIconSizeDp: Int = 56,
+    val homeIconSizeDp: Int = 60,
     val homeIconShape: HomeIconShape = HomeIconShape.SQUIRCLE,
     val homeLabels: Boolean = true,
     val homeColumns: Int = 4,
@@ -85,6 +93,16 @@ data class IslandSettings(
     val homePinned: String = "",
     /** Apps del dock; null = aún sin tocar (se ponen las de siempre). */
     val homeDock: String? = null,
+    /** Apps y widgets del inicio en orden (ver HomeLayout); null = aún sin tocar (se monta uno de primeras). */
+    val homeLayout: String? = null,
+    val homeIconStyle: HomeIconStyle = HomeIconStyle.ORIGINAL,
+    val homeMotion: HomeMotion = HomeMotion.BOUNCY,
+    /** Fondo de los widgets. */
+    val homeCardStyle: HomeDockStyle = HomeDockStyle.GLASS,
+    /** Nombres cambiados: "clave\u001Fnombre" separados por \u001E. */
+    val homeRenames: String = "",
+    /** Pinta una franja negra detrás de la barra de Martos que tapa los iconos de la barra de Android. */
+    val barCover: Boolean = true,
 ) {
     fun clamped(): IslandSettings = copy(
         widthDp = widthDp.coerceIn(60, 140),
@@ -102,7 +120,7 @@ data class IslandSettings(
         barTextSp = barTextSp.coerceIn(10, 18),
         barMaxNotifIcons = barMaxNotifIcons.coerceIn(0, 8),
         barSidePaddingDp = barSidePaddingDp.coerceIn(4, 32),
-        homeIconSizeDp = homeIconSizeDp.coerceIn(40, 72),
+        homeIconSizeDp = homeIconSizeDp.coerceIn(44, 76),
         homeColumns = homeColumns.coerceIn(3, 6),
     )
 

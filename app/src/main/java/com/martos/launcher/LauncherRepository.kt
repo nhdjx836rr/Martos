@@ -19,6 +19,7 @@ import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.martos.settings.HomeIconShape
+import com.martos.settings.HomeIconStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,31 +79,76 @@ class LauncherRepository(context: Context) {
         }
     }
 
-    /** Icono ya recortado con la forma elegida. Pesado: llamar fuera del hilo principal. */
-    fun icon(key: String, shape: HomeIconShape, sizePx: Int): ImageBitmap? {
-        val cacheKey = "$key#${shape.name}#$sizePx"
+    /** Icono ya recortado con la forma y el estilo elegidos. Pesado: llamar fuera del hilo principal. */
+    private fun cacheKey(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int) = "$key#${shape.name}#$sizePx#${style.name}#$accent"
+
+    /** El icono si ya está pintado (sin esperar). */
+    fun cached(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int): ImageBitmap? = icons[cacheKey(key, shape, sizePx, style, accent)]
+
+    fun icon(key: String, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle = HomeIconStyle.ORIGINAL, accent: Int = 0): ImageBitmap? {
+        val cacheKey = cacheKey(key, shape, sizePx, style, accent)
         icons[cacheKey]?.let { return it }
         val info = infos[key] ?: return null
         val d = runCatching { info.getIcon(ctx.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        if (d is AdaptiveIconDrawable && shape != HomeIconShape.ORIGINAL) {
-            // Las capas adaptativas miden 108 y se ven 72: se agrandan para llenar la forma.
-            val path = Path().apply {
-                val r = RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
-                if (shape == HomeIconShape.CIRCLE) addOval(r, Path.Direction.CW)
-                else addRoundRect(r, sizePx * 0.3f, sizePx * 0.3f, Path.Direction.CW)
-            }
-            c.clipPath(path)
-            val extra = (sizePx * 0.25f).toInt()
-            val b = Rect(-extra, -extra, sizePx + extra, sizePx + extra)
-            d.background?.let { it.bounds = b; it.draw(c) }
-            d.foreground?.let { it.bounds = b; it.draw(c) }
-        } else {
-            d.setBounds(0, 0, sizePx, sizePx)
-            d.draw(c)
+        val full = RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
+        val path = Path().apply {
+            if (shape == HomeIconShape.CIRCLE) addOval(full, Path.Direction.CW)
+            else addRoundRect(full, sizePx * 0.3f, sizePx * 0.3f, Path.Direction.CW)
         }
-        return bmp.asImageBitmap().also { icons[cacheKey] = it }
+        val extra = (sizePx * 0.25f).toInt()
+        val big = Rect(-extra, -extra, sizePx + extra, sizePx + extra)
+        val mono = if (style == HomeIconStyle.THEMED && android.os.Build.VERSION.SDK_INT >= 33) (d as? AdaptiveIconDrawable)?.monochrome else null
+        when {
+            mono != null -> {
+                // Icono temático: el dibujo de la app en tu color sobre un fondo oscuro.
+                if (shape != HomeIconShape.ORIGINAL) c.clipPath(path) else c.clipPath(Path().apply { addRoundRect(full, sizePx * 0.3f, sizePx * 0.3f, Path.Direction.CW) })
+                c.drawColor(blend(accent, 0xFF15141B.toInt(), 0.82f))
+                mono.bounds = big
+                mono.setTint(blend(accent, 0xFFFFFFFF.toInt(), 0.25f))
+                mono.draw(c)
+            }
+            d is AdaptiveIconDrawable && shape != HomeIconShape.ORIGINAL -> {
+                // Las capas adaptativas miden 108 y se ven 72: se agrandan para llenar la forma.
+                c.clipPath(path)
+                d.background?.let { it.bounds = big; it.draw(c) }
+                d.foreground?.let { it.bounds = big; it.draw(c) }
+            }
+            d !is AdaptiveIconDrawable && shape != HomeIconShape.ORIGINAL -> {
+                // Icono antiguo: dentro de una forma blanca, para que todos midan lo mismo.
+                c.clipPath(path)
+                c.drawColor(if (style == HomeIconStyle.THEMED) blend(accent, 0xFF15141B.toInt(), 0.82f) else 0xFFFFFFFF.toInt())
+                val m = (sizePx * 0.17f).toInt()
+                d.setBounds(m, m, sizePx - m, sizePx - m)
+                d.draw(c)
+            }
+            else -> {
+                d.setBounds(0, 0, sizePx, sizePx)
+                d.draw(c)
+            }
+        }
+        val out = if (style == HomeIconStyle.MONO) {
+            val g = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+            }
+            Canvas(g).drawBitmap(bmp, 0f, 0f, p)
+            bmp.recycle()
+            g
+        } else bmp
+        return out.asImageBitmap().also { icons[cacheKey] = it }
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int {
+        fun ch(x: Int, s: Int) = (x shr s) and 0xFF
+        fun mix(s: Int) = (ch(a, s) * (1 - t) + ch(b, s) * t).toInt()
+        return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
+
+    /** Pinta de antemano los iconos para que al abrir el cajón ya estén listos. */
+    suspend fun warm(keys: List<String>, shape: HomeIconShape, sizePx: Int, style: HomeIconStyle, accent: Int) = withContext(Dispatchers.Default) {
+        keys.forEach { k -> runCatching { icon(k, shape, sizePx, style, accent) } }
     }
 
     /**

@@ -38,11 +38,11 @@ jobs:
           # Igual que la firma: fuera espacios y saltos de línea colados al pegar. Solo se enseña la longitud.
           export MARTOS_KEY_PASSWORD=$(printf '%s' "$RAW_KEY_PASSWORD" | tr -d ' \n\r\t')
           echo "Contraseña: ${#MARTOS_KEY_PASSWORD} caracteres (deben ser 28)"
-          ./gradlew testDebugUnitTest assembleDebug --console=plain
+          ./gradlew testDebugUnitTest assembleRelease --console=plain
       - uses: actions/upload-artifact@v4
         with:
-          name: Martos-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Martos-apk
+          path: app/build/outputs/apk/release/app-release.apk
       # Deja la última APK descargable directamente, sin zip:
       # https://github.com/<usuario>/Martos/releases/download/ultima/Martos.apk
       - name: Publicar APK directa
@@ -52,7 +52,7 @@ jobs:
         run: |
           # Sin la firma privada no se publica nada: una APK con otra firma no se instalaría encima.
           if [ -z "${MARTOS_KEYSTORE_FILE:-}" ]; then echo "::error::Falta la firma privada (secretos MARTOS_KEYSTORE_B64 y MARTOS_KEY_PASSWORD)"; exit 1; fi
-          cp app/build/outputs/apk/debug/app-debug.apk Martos.apk
+          cp app/build/outputs/apk/release/app-release.apk Martos.apk
           NOTES="Última compilación: rama ${GITHUB_REF_NAME}, versión 0.1.${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})."
           gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Martos (última versión)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           gh release upload ultima Martos.apk --clobber

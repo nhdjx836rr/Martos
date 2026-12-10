@@ -76,6 +76,12 @@ class SettingsStore(context: Context) {
         val homeAccent = longPreferencesKey("home_accent")
         val homePinned = stringPreferencesKey("home_pinned")
         val homeDock = stringPreferencesKey("home_dock")
+        val homeLayout = stringPreferencesKey("home_layout")
+        val homeIconStyle = stringPreferencesKey("home_icon_style")
+        val homeMotion = stringPreferencesKey("home_motion")
+        val homeCardStyle = stringPreferencesKey("home_card_style")
+        val homeRenames = stringPreferencesKey("home_renames")
+        val barCover = booleanPreferencesKey("bar_cover")
         val barSeconds = booleanPreferencesKey("bar_seconds")
         val barDate = booleanPreferencesKey("bar_date")
         val barBatteryPercent = booleanPreferencesKey("bar_battery_percent")
@@ -136,6 +142,12 @@ class SettingsStore(context: Context) {
             homeAccentArgb = this[K.homeAccent] ?: d.homeAccentArgb,
             homePinned = this[K.homePinned] ?: d.homePinned,
             homeDock = this[K.homeDock] ?: d.homeDock,
+            homeLayout = this[K.homeLayout] ?: d.homeLayout,
+            homeIconStyle = this[K.homeIconStyle]?.let { n -> HomeIconStyle.entries.firstOrNull { it.name == n } } ?: d.homeIconStyle,
+            homeMotion = this[K.homeMotion]?.let { n -> HomeMotion.entries.firstOrNull { it.name == n } } ?: d.homeMotion,
+            homeCardStyle = this[K.homeCardStyle]?.let { n -> HomeDockStyle.entries.firstOrNull { it.name == n } } ?: d.homeCardStyle,
+            homeRenames = this[K.homeRenames] ?: d.homeRenames,
+            barCover = this[K.barCover] ?: d.barCover,
             barSeconds = this[K.barSeconds] ?: d.barSeconds,
             barDate = this[K.barDate] ?: d.barDate,
             barBatteryPercent = this[K.barBatteryPercent] ?: d.barBatteryPercent,
@@ -171,6 +183,9 @@ class SettingsStore(context: Context) {
         this[K.homeCols] = s.homeColumns; this[K.homeClock] = s.homeClockStyle.name; this[K.homeDockStyle] = s.homeDockStyle.name
         this[K.homeAccent] = s.homeAccentArgb; this[K.homePinned] = s.homePinned
         s.homeDock?.let { this[K.homeDock] = it } ?: remove(K.homeDock)
+        s.homeLayout?.let { this[K.homeLayout] = it } ?: remove(K.homeLayout)
+        this[K.homeIconStyle] = s.homeIconStyle.name; this[K.homeMotion] = s.homeMotion.name
+        this[K.homeCardStyle] = s.homeCardStyle.name; this[K.homeRenames] = s.homeRenames; this[K.barCover] = s.barCover
         this[K.barSeconds] = s.barSeconds
         this[K.barDate] = s.barDate
         this[K.barBatteryPercent] = s.barBatteryPercent

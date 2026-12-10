@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.view.Gravity
+import androidx.compose.ui.draw.drawBehind
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -86,6 +87,9 @@ class IslandAccessibilityService : AccessibilityService() {
         instance = java.lang.ref.WeakReference(this)
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         wm = getSystemService(WindowManager::class.java)
+        // La isla y la barra se animan a la tasa más alta de la pantalla (90/120 Hz).
+        val disp = getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        listOf(params, touchParams, barParams).forEach { com.martos.ui.HighRefresh.apply(it, disp) }
         owner = OverlayLifecycleOwner().also { it.create() }
         addBar()
         addOverlay()
@@ -151,7 +155,15 @@ class IslandAccessibilityService : AccessibilityService() {
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeViewModelStoreOwner(o)
-            setContent { com.martos.statusbar.StatusBarHost(barState, settings, islandCenterDp, islandWidthDp, islandOpen) }
+            setContent {
+                androidx.compose.foundation.layout.Box {
+                    // Franja negra que tapa los iconos de la barra de Android: solo se ve la de Martos.
+                    if (settings.barCover) androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.matchParentSize().then(androidx.compose.ui.Modifier.drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black) }),
+                    )
+                    com.martos.statusbar.StatusBarHost(barState, settings, islandCenterDp, islandWidthDp, islandOpen)
+                }
+            }
         }
         runCatching { wm?.addView(b, barParams) }.onSuccess { barView = b }
     }

@@ -62,3 +62,23 @@ enum class HomeGesture {
         }
     }
 }
+
+/** Nombres que el usuario ha cambiado a sus apps. Vacío = vuelve al nombre de la app. */
+object Renames {
+    private const val PAIR = '\u001F'
+    private const val ITEM = '\u001E'
+
+    fun decode(s: String): Map<String, String> = s.split(ITEM).mapNotNull { e ->
+        val i = e.indexOf(PAIR)
+        if (i <= 0) null else e.substring(0, i) to e.substring(i + 1)
+    }.toMap()
+
+    fun encode(m: Map<String, String>): String = m.entries.joinToString(ITEM.toString()) { "${it.key}$PAIR${it.value}" }
+
+    fun set(s: String, key: String, name: String): String {
+        val m = decode(s).toMutableMap()
+        val clean = name.replace(PAIR, ' ').replace(ITEM, ' ').trim()
+        if (clean.isEmpty()) m.remove(key) else m[key] = clean
+        return encode(m)
+    }
+}
