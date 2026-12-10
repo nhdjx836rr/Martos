@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
                             onToggleIsland = { on -> update { it.copy(enabled = on) } },
                             onCustomize = { screen = Screen.CUSTOMIZE },
                             onVolume = { screen = Screen.VOLUME },
+                            onBar = { screen = Screen.BAR },
                             volumeOn = settings.volumeEnabled,
                             onStopwatch = { IslandActions.startOwnStopwatch() },
                             diagnostics = diag.lines(),
@@ -85,6 +86,15 @@ class MainActivity : ComponentActivity() {
                         Screen.VOLUME -> com.martos.settings.ui.VolumeSettingsScreen(
                             settings = settings,
                             onChange = update,
+                            onBack = { screen = Screen.HOME },
+                        )
+                        Screen.BAR -> com.martos.settings.ui.StatusBarSettingsScreen(
+                            settings = settings,
+                            onChange = update,
+                            onOpenNotificationSettings = {
+                                runCatching { startActivity(Intent("android.settings.NOTIFICATION_SETTINGS")) }
+                                    .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                            },
                             onBack = { screen = Screen.HOME },
                         )
                         Screen.APPS -> AppFilterScreen(
@@ -159,5 +169,5 @@ class MainActivity : ComponentActivity() {
         getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted
     }.getOrDefault(false)
 
-    enum class Screen { HOME, CUSTOMIZE, VOLUME, APPS }
+    enum class Screen { HOME, CUSTOMIZE, VOLUME, APPS, BAR }
 }

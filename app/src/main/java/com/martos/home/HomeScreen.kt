@@ -71,6 +71,7 @@ fun HomeScreen(
     onRestricted: () -> Unit = {},
     onCopyReport: () -> Unit = {},
     onVolume: () -> Unit = {},
+    onBar: () -> Unit = {},
     volumeOn: Boolean = true,
 ) {
     Column(
@@ -149,6 +150,14 @@ fun HomeScreen(
                     drawLine(Color.White.copy(alpha = 0.25f), Offset(size.width * 0.15f, y), Offset(size.width * 0.85f, y), 5.dp.toPx(), StrokeCap.Round)
                     drawLine(Color.White, Offset(size.width * 0.15f, y), Offset(size.width * 0.6f, y), 5.dp.toPx(), StrokeCap.Round)
                 }
+            }
+        }
+
+        BigTile("Barra y avisos", "Hora, iconos y mensajes en la isla", Modifier.fillMaxWidth(), onBar) {
+            Canvas(Modifier.size(width = 64.dp, height = 22.dp)) {
+                drawRoundRect(Color.Black, size = size, cornerRadius = CornerRadius(6.dp.toPx()))
+                drawRoundRect(Color.White, Offset(size.width * 0.08f, size.height * 0.38f), androidx.compose.ui.geometry.Size(size.width * 0.18f, size.height * 0.24f), CornerRadius(2.dp.toPx()))
+                drawRoundRect(Color(0xFF4ADE80), Offset(size.width * 0.72f, size.height * 0.36f), androidx.compose.ui.geometry.Size(size.width * 0.2f, size.height * 0.28f), CornerRadius(2.dp.toPx()))
             }
         }
 
