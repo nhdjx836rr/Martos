@@ -61,8 +61,7 @@ class SystemStateSource(private val context: Context) : IslandSourceHandle {
             val first = lastRinger == -1
             lastRinger = mode
             if (first) return
-            // Si lo ha cambiado la barra de volumen, ella ya lo enseña: la isla no salta.
-            if (com.martos.volume.VolumeLogic.isOwnRingerEcho(System.currentTimeMillis(), com.martos.volume.RingerEcho.lastOwnChangeMs)) return
+            // Vibración y Silencio salen siempre en la isla, también al cambiarlos desde la barra de volumen.
             val (type, label) = when (mode) {
                 AudioManager.RINGER_MODE_SILENT -> SystemType.SILENT to "Silencio"
                 AudioManager.RINGER_MODE_VIBRATE -> SystemType.VIBRATE to "Vibración"

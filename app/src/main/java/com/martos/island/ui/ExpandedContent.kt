@@ -241,7 +241,7 @@ private fun TorchExpanded(a: IslandActivity.SystemState, showPercent: Boolean, o
         TorchGlyph(value, Modifier.size(width = 64.dp, height = 36.dp))
         Column(Modifier.weight(1f)) {
             Text("Linterna", style = Small.copy(fontSize = 12.sp))
-            Text(if (showPercent) "Brillo ${(value * 100).toInt()}%" else "Encendida", style = Title.copy(color = TorchColor), maxLines = 1)
+            Text("Brillo ${Math.round(value * 100).coerceAtLeast(1)}%", style = Title.copy(color = TorchColor), maxLines = 1)
         }
         a.actions.forEach { act ->
             RoundButton(IslandIcons.forAction(act.icon), act.label, Color.White.copy(alpha = 0.14f), Color.White, size = 48.dp) { onAction(act.run) }

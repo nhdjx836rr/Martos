@@ -147,7 +147,10 @@ class VolumeController(
     private fun setStream(d: StreamDef, p: Int) {
         if (VolumeLogic.wakesSound(d.stream, p, state.ringer)) {
             RingerEcho.lastOwnChangeMs = System.currentTimeMillis()
-            runCatching { audio.ringerMode = AudioManager.RINGER_MODE_NORMAL }
+            runCatching {
+                if (audio.isStreamMute(AudioManager.STREAM_RING)) audio.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0)
+                audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+            }
         }
         runCatching {
             val idx = VolumeLogic.index(p, audio.getStreamMinVolume(d.stream), audio.getStreamMaxVolume(d.stream))
@@ -211,6 +214,26 @@ class VolumeController(
         refresh()
     }
 
+    /**
+     * Silencio de verdad, sin No molestar: se silencia el tono como hace el botón del móvil, y si Android
+     * aun así enciende el No molestar (y antes no estaba), se apaga y se vuelve a dejar en Silencio.
+     */
+    private fun setSilent(nm: NotificationManager): Boolean {
+        val before = nm.currentInterruptionFilter
+        val ok = runCatching {
+            audio.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
+            if (audio.ringerMode != AudioManager.RINGER_MODE_SILENT) audio.ringerMode = AudioManager.RINGER_MODE_SILENT
+        }.isSuccess
+        VolumeLogic.filterToRestore(before, nm.currentInterruptionFilter, nm.isNotificationPolicyAccessGranted)?.let { f ->
+            runCatching {
+                nm.setInterruptionFilter(f)
+                // Al quitar el No molestar Android puede devolver el sonido: se vuelve a silenciar el tono.
+                if (audio.ringerMode != AudioManager.RINGER_MODE_SILENT) audio.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
+            }
+        }
+        return ok
+    }
+
     private fun setRinger(r: Ringer) {
         val nm = context.getSystemService(NotificationManager::class.java)
         val mode = when (r) {
@@ -219,7 +242,10 @@ class VolumeController(
             Ringer.SILENT -> AudioManager.RINGER_MODE_SILENT
         }
         RingerEcho.lastOwnChangeMs = System.currentTimeMillis()
-        val ok = runCatching { audio.ringerMode = mode }.isSuccess
+        val ok = if (r == Ringer.SILENT) setSilent(nm) else runCatching {
+            if (audio.isStreamMute(AudioManager.STREAM_RING)) audio.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0)
+            audio.ringerMode = mode
+        }.isSuccess
         if (!ok && !nm.isNotificationPolicyAccessGranted) {
             // Android pide el permiso "No molestar" para poner el móvil en silencio.
             hide()

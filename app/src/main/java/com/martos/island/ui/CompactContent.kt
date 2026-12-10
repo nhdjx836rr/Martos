@@ -86,7 +86,8 @@ fun compactText(a: IslandActivity, now: Long, showPercent: Boolean = true): Stri
     is IslandActivity.Charging -> "${a.percent}%"
     is IslandActivity.Download -> if (showPercent) a.progress?.let { "${(it * 100).toInt()}%" } ?: "…" else ""
     is IslandActivity.SystemState -> when {
-        a.level != null -> if (showPercent) "${(a.level * 100).toInt()}%" else ""
+        // La linterna siempre lleva su brillo, como la batería su carga.
+        a.level != null -> "${Math.round(a.level * 100).coerceAtLeast(1)}%"
         // Al lado de la cámara caben unos 50 dp: palabras cortas, el nombre largo va en la isla abierta.
         a.type == SystemType.VIBRATE -> "Vibrar"
         a.type == SystemType.SILENT -> "Silencio"

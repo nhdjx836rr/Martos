@@ -47,6 +47,12 @@ object VolumeLogic {
         return Math.round(rel / 270.0 * 100.0).toInt()
     }
 
+    /**
+     * Android, al poner el móvil en Silencio, enciende el No molestar. Martos lo quita si antes no estaba:
+     * devuelve el filtro a dejar como estaba, o null si no hay nada que deshacer (o no hay permiso).
+     */
+    fun filterToRestore(before: Int, after: Int, granted: Boolean): Int? = if (granted && after != before) before else null
+
     /** Desde dónde se estira el panel: el borde que toca la barra (x, y de 0 a 1). */
     fun panelOrigin(place: VolumeWindow.Place, left: Boolean): Pair<Float, Float> = when (place) {
         VolumeWindow.Place.SIDE -> (if (left) 0f else 1f) to 0.5f

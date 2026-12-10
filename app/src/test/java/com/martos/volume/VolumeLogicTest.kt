@@ -142,4 +142,13 @@ class VolumeLogicTest {
         assertEquals(100, at(80.0))
         assertEquals(0, at(100.0))
     }
+
+    @Test fun silent_mode_undoes_the_do_not_disturb_android_turns_on() {
+        // 1 = todo permitido, 2 = prioridad (No molestar).
+        assertEquals(1, VolumeLogic.filterToRestore(before = 1, after = 2, granted = true))
+        assertEquals(null, VolumeLogic.filterToRestore(before = 1, after = 1, granted = true))
+        assertEquals(null, VolumeLogic.filterToRestore(before = 1, after = 2, granted = false))
+        // Si ya tenías el No molestar puesto, se respeta.
+        assertEquals(null, VolumeLogic.filterToRestore(before = 2, after = 2, granted = true))
+    }
 }
